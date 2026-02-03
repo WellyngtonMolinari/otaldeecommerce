@@ -11,6 +11,9 @@ import { useState, useEffect } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { useCollection, useFirebase, useMemoFirebase, initiateAnonymousSignIn, type WithId } from "@/firebase";
+import { collection, query, where } from "firebase/firestore";
+import type { Seller } from "@/types";
 
 const AppSidebar = dynamic(
   () => import("@/components/dashboard/app-sidebar").then((mod) => mod.AppSidebar),
@@ -34,16 +37,6 @@ const MOCK_SUMMARY_DATA: Record<string, Record<string, SummaryData>> = {
     "30": { revenue: "R$45.231,89", revenueChange: "+20,1% vs último mês", avgMargin: "+23,5%", avgMarginChange: "+18,1%", activeProducts: "1.254", activeProductsDesc: "Em 2 lojas", connectedSellers: "2", connectedSellersDesc: "Shopee, Mercado Livre" },
     "180": { revenue: "R$250.789,12", revenueChange: "+15.8% vs 6m anteriores", avgMargin: "+22,8%", avgMarginChange: "+12.3%", activeProducts: "1.254", activeProductsDesc: "Em 2 lojas", connectedSellers: "2", connectedSellersDesc: "Shopee, Mercado Livre" },
   },
-  "mock_seller_1": {
-    "7": { revenue: "R$3.500,10", revenueChange: "+4.1% vs prev. 7d", avgMargin: "+28,9%", avgMarginChange: "+3.1%", activeProducts: "621", activeProductsDesc: "Nesta loja", connectedSellers: "1", connectedSellersDesc: "LojaDoJoao (Shopee)" },
-    "30": { revenue: "R$21.000,00", revenueChange: "+18.2% vs último mês", avgMargin: "+26,2%", avgMarginChange: "+15.3%", activeProducts: "621", activeProductsDesc: "Nesta loja", connectedSellers: "1", connectedSellersDesc: "LojaDoJoao (Shopee)" },
-    "180": { revenue: "R$115.000,00", revenueChange: "+14.1% vs 6m anteriores", avgMargin: "+25,1%", avgMarginChange: "+11.8%", activeProducts: "621", activeProductsDesc: "Nesta loja", connectedSellers: "1", connectedSellersDesc: "LojaDoJoao (Shopee)" },
-  },
-  "mock_seller_2": {
-    "7": { revenue: "R$3.623,35", revenueChange: "+6.3% vs prev. 7d", avgMargin: "+21,3%", avgMarginChange: "+1.1%", activeProducts: "633", activeProductsDesc: "Nesta loja", connectedSellers: "1", connectedSellersDesc: "EmporioDaMaria (ML)" },
-    "30": { revenue: "R$24.231,89", revenueChange: "+22,0% vs último mês", avgMargin: "+20,8%", avgMarginChange: "+21,2%", activeProducts: "633", activeProductsDesc: "Nesta loja", connectedSellers: "1", connectedSellersDesc: "EmporioDaMaria (ML)" },
-    "180": { revenue: "R$135.789,12", revenueChange: "+17.5% vs 6m anteriores", avgMargin: "+20,1%", avgMarginChange: "+13.1%", activeProducts: "633", activeProductsDesc: "Nesta loja", connectedSellers: "1", connectedSellersDesc: "EmporioDaMaria (ML)" },
-  }
 };
 
 
@@ -51,10 +44,26 @@ export default function DashboardPage() {
   const [seller, setSeller] = useState("all");
   const [period, setPeriod] = useState("30");
   const [summary, setSummary] = useState(MOCK_SUMMARY_DATA.all["30"]);
+  
+  const { firestore, auth, user, isUserLoading } = useFirebase();
 
   useEffect(() => {
-    setSummary(MOCK_SUMMARY_DATA[seller]?.[period] ?? MOCK_SUMMARY_DATA.all["30"]);
-  }, [seller, period]);
+    if (!isUserLoading && !user) {
+      initiateAnonymousSignIn(auth);
+    }
+  }, [isUserLoading, user, auth]);
+  
+  const sellersQuery = useMemoFirebase(() => {
+    if (!firestore || !user?.uid) return null;
+    return query(collection(firestore, "sellers"), where("ownerId", "==", user.uid));
+  }, [firestore, user?.uid]);
+
+  const { data: sellers, isLoading: sellersLoading } = useCollection<Seller>(sellersQuery);
+
+  useEffect(() => {
+    // This logic is simplified to show 'all' data as calculating dynamic summaries is complex for now.
+    setSummary(MOCK_SUMMARY_DATA.all[period] ?? MOCK_SUMMARY_DATA.all["30"]);
+  }, [period]);
 
   return (
     <SidebarProvider>
@@ -67,14 +76,15 @@ export default function DashboardPage() {
             <div className="flex w-full items-center justify-end gap-4 sm:w-auto">
               <div className="flex items-center gap-2">
                 <Label htmlFor="seller-filter" className="text-sm font-medium">Vendedor:</Label>
-                <Select value={seller} onValueChange={setSeller}>
+                <Select value={seller} onValueChange={setSeller} disabled={sellersLoading}>
                   <SelectTrigger id="seller-filter" className="w-[200px]">
                     <SelectValue placeholder="Selecione" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">Geral</SelectItem>
-                    <SelectItem value="mock_seller_1">LojaDoJoao (Shopee)</SelectItem>
-                    <SelectItem value="mock_seller_2">EmporioDaMaria (ML)</SelectItem>
+                    {sellers?.map((s: WithId<Seller>) => (
+                        <SelectItem key={s.id} value={s.id}>{s.sellerName} ({s.platform})</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>

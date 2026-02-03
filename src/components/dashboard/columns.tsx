@@ -59,28 +59,29 @@ const EditableCell = ({
     const updatedFinancials = { ...product.financials };
     let fieldToUpdate: string | null = null;
 
-    if (column.id === 'financials.sale_price') {
-      updatedFinancials.sale_price = numericValue;
-      fieldToUpdate = 'financials.sale_price';
-    } else if (column.id === 'financials.cost_price') {
-      updatedFinancials.cost_price = numericValue;
-      fieldToUpdate = 'financials.cost_price';
+    if (column.id === 'financials.salePrice') {
+      updatedFinancials.salePrice = numericValue;
+      fieldToUpdate = 'financials.salePrice';
+    } else if (column.id === 'financials.costPrice') {
+      updatedFinancials.costPrice = numericValue;
+      fieldToUpdate = 'financials.costPrice';
     }
 
     if (!fieldToUpdate) return;
 
     // Recalculate margins
-    const { sale_price, cost_price, platform_fee_percent, platform_fee_fixed, shipping_cost_seller } = updatedFinancials;
-    const platform_fee = sale_price * (platform_fee_percent || 0) + (platform_fee_fixed || 0);
-    const total_costs = (cost_price || 0) + platform_fee + (shipping_cost_seller || 0);
-    const margin_value = sale_price - total_costs;
-    const margin_percent = sale_price > 0 ? margin_value / sale_price : 0;
+    const { salePrice, costPrice, platformFeePercent, platformFeeFixed, shippingCostSeller } = updatedFinancials;
+    const platformFee = salePrice * (platformFeePercent || 0) + (platformFeeFixed || 0);
+    const totalCosts = (costPrice || 0) + platformFee + (shippingCostSeller || 0);
+    const marginValue = salePrice - totalCosts;
+    const marginPercent = salePrice > 0 ? marginValue / salePrice : 0;
     
     const updatePayload = {
-        [fieldToUpdate]: numericValue,
-        'computed.margin_value': margin_value,
-        'computed.margin_percent': margin_percent,
-        'computed.last_updated': serverTimestamp(),
+        'financials.salePrice': updatedFinancials.salePrice,
+        'financials.costPrice': updatedFinancials.costPrice,
+        'computed.marginValue': marginValue,
+        'computed.marginPercent': marginPercent,
+        'computed.lastUpdated': serverTimestamp(),
     };
 
     updateDocumentNonBlocking(productRef, updatePayload);
@@ -123,7 +124,7 @@ export const columns: ColumnDef<Product>[] = [
       return (
         <div className="flex items-center gap-3">
           <Image
-            src={product.image_url}
+            src={product.imageUrl}
             alt={product.title}
             width={40}
             height={40}
@@ -132,7 +133,7 @@ export const columns: ColumnDef<Product>[] = [
           />
           <div className="flex flex-col">
             <span className="font-medium max-w-[250px] truncate">{product.title}</span>
-            <span className="text-xs text-muted-foreground">{product.external_id}</span>
+            <span className="text-xs text-muted-foreground">{product.externalId}</span>
           </div>
         </div>
       );
@@ -155,20 +156,20 @@ export const columns: ColumnDef<Product>[] = [
     },
   },
   {
-    accessorKey: "financials.sale_price",
+    accessorKey: "financials.salePrice",
     header: "Preço de Venda",
     cell: EditableCell,
   },
   {
-    accessorKey: "financials.cost_price",
+    accessorKey: "financials.costPrice",
     header: "Preço de Custo",
     cell: EditableCell,
   },
   {
-    accessorKey: "computed.margin_value",
+    accessorKey: "computed.marginValue",
     header: "Margem (Valor)",
     cell: ({ row }) => {
-      const value = row.original.computed.margin_value;
+      const value = row.original.computed.marginValue;
       return (
         <span
           className={cn(
@@ -182,10 +183,10 @@ export const columns: ColumnDef<Product>[] = [
     },
   },
   {
-    accessorKey: "computed.margin_percent",
+    accessorKey: "computed.marginPercent",
     header: "Margem (%)",
     cell: ({ row }) => {
-      const value = row.original.computed.margin_percent;
+      const value = row.original.computed.marginPercent;
       return (
         <span
           className={cn(

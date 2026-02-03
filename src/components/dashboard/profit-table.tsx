@@ -13,7 +13,6 @@ import {
   doc,
   serverTimestamp,
   where,
-  type Firestore,
 } from "firebase/firestore";
 
 import {
@@ -43,49 +42,49 @@ const mockProducts: Omit<Product, "id" | "computed" | "ownerId">[] = [
   {
     title: "Premium Wireless Headphones",
     description: "Experience immersive sound with these noise-cancelling wireless headphones. Long-lasting battery and comfortable design for all-day wear.",
-    external_id: "SHP12345",
-    image_url: PlaceHolderImages.find(p => p.id === 'product-1')?.imageUrl ?? "",
-    seller_id: "mock_seller_1",
+    externalId: "SHP12345",
+    imageUrl: PlaceHolderImages.find(p => p.id === 'product-1')?.imageUrl ?? "",
+    sellerId: "mock_seller_1",
     status: "active",
-    inventory: { stock_quantity: 155 },
+    inventory: { stockQuantity: 155 },
     financials: {
-      sale_price: 299.9,
-      cost_price: 120.0,
-      platform_fee_fixed: 3.0,
-      platform_fee_percent: 0.18,
-      shipping_cost_seller: 15.0,
+      salePrice: 299.9,
+      costPrice: 120.0,
+      platformFeeFixed: 3.0,
+      platformFeePercent: 0.18,
+      shippingCostSeller: 15.0,
     },
   },
   {
     title: "Ergonomic Mechanical Keyboard",
     description: "A high-performance mechanical keyboard with customizable RGB lighting and ergonomic design for comfortable typing.",
-    external_id: "ML67890",
-    image_url: PlaceHolderImages.find(p => p.id === 'product-2')?.imageUrl ?? "",
-    seller_id: "mock_seller_2",
+    externalId: "ML67890",
+    imageUrl: PlaceHolderImages.find(p => p.id === 'product-2')?.imageUrl ?? "",
+    sellerId: "mock_seller_2",
     status: "active",
-    inventory: { stock_quantity: 80 },
+    inventory: { stockQuantity: 80 },
     financials: {
-      sale_price: 450.0,
-      cost_price: 210.0,
-      platform_fee_fixed: 5.0,
-      platform_fee_percent: 0.2,
-      shipping_cost_seller: 25.0,
+      salePrice: 450.0,
+      costPrice: 210.0,
+      platformFeeFixed: 5.0,
+      platformFeePercent: 0.2,
+      shippingCostSeller: 25.0,
     },
   },
   {
     title: "Smart Health Tracker Watch",
     description: "Monitor your health and fitness goals with this stylish smart watch. Tracks heart rate, sleep, and various activities.",
-    external_id: "SHP54321",
-    image_url: PlaceHolderImages.find(p => p.id === 'product-3')?.imageUrl ?? "",
-    seller_id: "mock_seller_1",
+    externalId: "SHP54321",
+    imageUrl: PlaceHolderImages.find(p => p.id === 'product-3')?.imageUrl ?? "",
+    sellerId: "mock_seller_1",
     status: "inactive",
-    inventory: { stock_quantity: 0 },
+    inventory: { stockQuantity: 0 },
     financials: {
-      sale_price: 199.9,
-      cost_price: 80.0,
-      platform_fee_fixed: 3.0,
-      platform_fee_percent: 0.18,
-      shipping_cost_seller: 10.0,
+      salePrice: 199.9,
+      costPrice: 80.0,
+      platformFeeFixed: 3.0,
+      platformFeePercent: 0.18,
+      shippingCostSeller: 10.0,
     },
   },
 ];
@@ -109,7 +108,7 @@ export function ProfitTable({ sellerId }: { sellerId?: string }) {
     const baseQuery = query(collection(firestore, "products"), where("ownerId", "==", user.uid));
     
     if (sellerId && sellerId !== 'all') {
-        return query(baseQuery, where("seller_id", "==", sellerId));
+        return query(baseQuery, where("sellerId", "==", sellerId));
     }
     
     return baseQuery;
@@ -196,20 +195,20 @@ export function ProfitTable({ sellerId }: { sellerId?: string }) {
       mockProducts.forEach((product) => {
         const docRef = doc(collection(firestore, "products"));
         
-        const { sale_price, cost_price, platform_fee_percent, platform_fee_fixed, shipping_cost_seller } = product.financials;
-        const platform_fee = sale_price * platform_fee_percent + platform_fee_fixed;
-        const total_costs = cost_price + platform_fee + shipping_cost_seller;
-        const margin_value = sale_price - total_costs;
-        const margin_percent = sale_price > 0 ? margin_value / sale_price : 0;
+        const { salePrice, costPrice, platformFeePercent, platformFeeFixed, shippingCostSeller } = product.financials;
+        const platformFee = salePrice * platformFeePercent + platformFeeFixed;
+        const totalCosts = costPrice + platformFee + shippingCostSeller;
+        const marginValue = salePrice - totalCosts;
+        const marginPercent = salePrice > 0 ? marginValue / salePrice : 0;
         
         const finalProduct = {
             ...product,
             ownerId: user.uid,
-            seller_id: product.seller_id, // Keep the mock key for now. It can be updated to use real refs later.
+            sellerId: product.sellerId, // Keep the mock key for now. It can be updated to use real refs later.
             computed: {
-                margin_value,
-                margin_percent,
-                last_updated: serverTimestamp(),
+                marginValue,
+                marginPercent,
+                lastUpdated: serverTimestamp(),
             }
         };
 

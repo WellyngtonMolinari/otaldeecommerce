@@ -42,16 +42,16 @@ const formSchema = z.object({
   title: z.string().min(1, 'O título é obrigatório.'),
   description: z.string().optional(),
   inventory: z.object({
-      stock_quantity: z.coerce.number().int().min(0, 'O estoque não pode ser negativo.'),
+      stockQuantity: z.coerce.number().int().min(0, 'O estoque não pode ser negativo.'),
   }),
   financials: z.object({
-    sale_price: z.coerce.number().min(0, 'O preço de venda deve ser positivo.'),
-    cost_price: z.coerce.number().min(0, 'O preço de custo deve ser positivo.'),
-    platform_fee_fixed: z.coerce.number().min(0, 'A taxa fixa deve ser positiva.'),
-    platform_fee_percent: z.coerce.number().min(0, 'A taxa percentual deve ser positiva.').max(1, 'A taxa deve ser entre 0 (0%) e 1 (100%).'),
-    shipping_cost_seller: z.coerce.number().min(0, 'O custo de envio deve ser positivo.'),
+    salePrice: z.coerce.number().min(0, 'O preço de venda deve ser positivo.'),
+    costPrice: z.coerce.number().min(0, 'O preço de custo deve ser positivo.'),
+    platformFeeFixed: z.coerce.number().min(0, 'A taxa fixa deve ser positiva.'),
+    platformFeePercent: z.coerce.number().min(0, 'A taxa percentual deve ser positiva.').max(1, 'A taxa deve ser entre 0 (0%) e 1 (100%).'),
+    shippingCostSeller: z.coerce.number().min(0, 'O custo de envio deve ser positivo.'),
   }),
-  image_url: z.string().url('URL da imagem inválida.').optional(),
+  imageUrl: z.string().url('URL da imagem inválida.').optional(),
 });
 
 export function EditProductDialog({ product, isOpen, onOpenChange, firestore }: EditProductDialogProps) {
@@ -63,16 +63,16 @@ export function EditProductDialog({ product, isOpen, onOpenChange, firestore }: 
       title: product.title || '',
       description: product.description || '',
       inventory: {
-        stock_quantity: product.inventory?.stock_quantity ?? 0,
+        stockQuantity: product.inventory?.stockQuantity ?? 0,
       },
       financials: {
-        sale_price: product.financials?.sale_price ?? 0,
-        cost_price: product.financials?.cost_price ?? 0,
-        platform_fee_fixed: product.financials?.platform_fee_fixed ?? 0,
-        platform_fee_percent: product.financials?.platform_fee_percent ?? 0,
-        shipping_cost_seller: product.financials?.shipping_cost_seller ?? 0,
+        salePrice: product.financials?.salePrice ?? 0,
+        costPrice: product.financials?.costPrice ?? 0,
+        platformFeeFixed: product.financials?.platformFeeFixed ?? 0,
+        platformFeePercent: product.financials?.platformFeePercent ?? 0,
+        shippingCostSeller: product.financials?.shippingCostSeller ?? 0,
       },
-      image_url: product.image_url || '',
+      imageUrl: product.imageUrl || '',
     },
   });
 
@@ -82,16 +82,16 @@ export function EditProductDialog({ product, isOpen, onOpenChange, firestore }: 
             title: product.title || '',
             description: product.description || '',
             inventory: {
-                stock_quantity: product.inventory?.stock_quantity ?? 0,
+                stockQuantity: product.inventory?.stockQuantity ?? 0,
             },
             financials: {
-              sale_price: product.financials?.sale_price ?? 0,
-              cost_price: product.financials?.cost_price ?? 0,
-              platform_fee_fixed: product.financials?.platform_fee_fixed ?? 0,
-              platform_fee_percent: product.financials?.platform_fee_percent ?? 0,
-              shipping_cost_seller: product.financials?.shipping_cost_seller ?? 0,
+              salePrice: product.financials?.salePrice ?? 0,
+              costPrice: product.financials?.costPrice ?? 0,
+              platformFeeFixed: product.financials?.platformFeeFixed ?? 0,
+              platformFeePercent: product.financials?.platformFeePercent ?? 0,
+              shippingCostSeller: product.financials?.shippingCostSeller ?? 0,
             },
-            image_url: product.image_url || '',
+            imageUrl: product.imageUrl || '',
         });
     }
   }, [product, form]);
@@ -99,21 +99,21 @@ export function EditProductDialog({ product, isOpen, onOpenChange, firestore }: 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     const productRef = doc(firestore, 'products', product.id);
     
-    const { sale_price, cost_price, platform_fee_percent, platform_fee_fixed, shipping_cost_seller } = values.financials;
-    const platform_fee = sale_price * platform_fee_percent + platform_fee_fixed;
-    const total_costs = cost_price + platform_fee + shipping_cost_seller;
-    const margin_value = sale_price - total_costs;
-    const margin_percent = sale_price > 0 ? margin_value / sale_price : 0;
+    const { salePrice, costPrice, platformFeePercent, platformFeeFixed, shippingCostSeller } = values.financials;
+    const platformFee = salePrice * platformFeePercent + platformFeeFixed;
+    const totalCosts = costPrice + platformFee + shippingCostSeller;
+    const marginValue = salePrice - totalCosts;
+    const marginPercent = salePrice > 0 ? marginValue / salePrice : 0;
 
     const updatePayload = {
       title: values.title,
       description: values.description,
-      image_url: values.image_url,
+      imageUrl: values.imageUrl,
       inventory: values.inventory,
       financials: values.financials,
-      "computed.margin_value": margin_value,
-      "computed.margin_percent": margin_percent,
-      "computed.last_updated": serverTimestamp(),
+      "computed.marginValue": marginValue,
+      "computed.marginPercent": marginPercent,
+      "computed.lastUpdated": serverTimestamp(),
     };
     
     updateDocumentNonBlocking(productRef, updatePayload);
@@ -139,7 +139,7 @@ export function EditProductDialog({ product, isOpen, onOpenChange, firestore }: 
             <div className="flex flex-col sm:flex-row gap-6">
                 <div className="w-full sm:w-1/3">
                     <Image
-                        src={product.image_url}
+                        src={product.imageUrl}
                         alt={product.title}
                         width={150}
                         height={150}
@@ -162,7 +162,7 @@ export function EditProductDialog({ product, isOpen, onOpenChange, firestore }: 
                     />
                     <FormField
                     control={form.control}
-                    name="inventory.stock_quantity"
+                    name="inventory.stockQuantity"
                     render={({ field }) => (
                         <FormItem>
                         <FormLabel>Quantidade em Estoque</FormLabel>
@@ -177,7 +177,7 @@ export function EditProductDialog({ product, isOpen, onOpenChange, firestore }: 
             </div>
             <FormField
               control={form.control}
-              name="image_url"
+              name="imageUrl"
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>URL da Imagem de Capa</FormLabel>
@@ -205,7 +205,7 @@ export function EditProductDialog({ product, isOpen, onOpenChange, firestore }: 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormField
                     control={form.control}
-                    name="financials.sale_price"
+                    name="financials.salePrice"
                     render={({ field }) => (
                         <FormItem>
                             <FormLabel>Preço de Venda (R$)</FormLabel>
@@ -216,7 +216,7 @@ export function EditProductDialog({ product, isOpen, onOpenChange, firestore }: 
                 />
                  <FormField
                     control={form.control}
-                    name="financials.cost_price"
+                    name="financials.costPrice"
                     render={({ field }) => (
                         <FormItem>
                             <FormLabel>Preço de Custo (R$)</FormLabel>
@@ -227,7 +227,7 @@ export function EditProductDialog({ product, isOpen, onOpenChange, firestore }: 
                 />
                  <FormField
                     control={form.control}
-                    name="financials.shipping_cost_seller"
+                    name="financials.shippingCostSeller"
                     render={({ field }) => (
                         <FormItem>
                             <FormLabel>Custo de Envio (R$)</FormLabel>
@@ -238,7 +238,7 @@ export function EditProductDialog({ product, isOpen, onOpenChange, firestore }: 
                 />
                  <FormField
                     control={form.control}
-                    name="financials.platform_fee_fixed"
+                    name="financials.platformFeeFixed"
                     render={({ field }) => (
                         <FormItem>
                             <FormLabel>Taxa Fixa da Plataforma (R$)</FormLabel>
@@ -249,7 +249,7 @@ export function EditProductDialog({ product, isOpen, onOpenChange, firestore }: 
                 />
                  <FormField
                     control={form.control}
-                    name="financials.platform_fee_percent"
+                    name="financials.platformFeePercent"
                     render={({ field }) => (
                         <FormItem>
                             <FormLabel>Taxa Percentual da Plataforma</FormLabel>
