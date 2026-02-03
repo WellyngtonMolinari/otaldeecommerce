@@ -6,13 +6,14 @@ import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/componen
 import { Button } from "@/components/ui/button";
 import { PlusCircle, Store, RefreshCw } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useCollection, useFirebase, useMemoFirebase, WithId, addDocumentNonBlocking, initiateAnonymousSignIn } from "@/firebase";
+import { useCollection, useFirebase, useMemoFirebase, WithId, initiateAnonymousSignIn } from "@/firebase";
 import { collection, query, where, writeBatch, doc, serverTimestamp } from "firebase/firestore";
 import type { Seller, Product } from "@/types";
 import { useState, useEffect } from "react";
 import { syncProducts } from "@/ai/flows/sync-products";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useRouter } from "next/navigation";
 
 const AppSidebar = dynamic(
   () => import("@/components/dashboard/app-sidebar").then((mod) => mod.AppSidebar),
@@ -20,6 +21,7 @@ const AppSidebar = dynamic(
 );
 
 export default function SellersPage() {
+  const router = useRouter();
   const { firestore, auth, user, isUserLoading } = useFirebase();
   const { toast } = useToast();
   const [syncingSellerId, setSyncingSellerId] = useState<string | null>(null);
@@ -36,33 +38,6 @@ export default function SellersPage() {
   }, [firestore, user?.uid]);
 
   const { data: sellers, isLoading: sellersLoading } = useCollection<Seller>(sellersQuery);
-
-  const handleAddSeller = async (platform: 'shopee' | 'mercadolivre') => {
-    if (!firestore || !user) {
-        toast({ variant: 'destructive', title: 'Erro', description: 'Você precisa estar logado para adicionar um vendedor.' });
-        return;
-    }
-    const sellerName = platform === 'shopee' ? `LojaShopee${Math.floor(Math.random() * 1000)}` : `EmporioML${Math.floor(Math.random() * 1000)}`;
-    
-    const newSeller: Omit<Seller, 'id'> = {
-        ownerId: user.uid,
-        platform: platform,
-        sellerName: sellerName,
-        accessToken: 'mock_access_token', // Placeholder
-        refreshToken: 'mock_refresh_token', // Placeholder
-        config: { // Placeholder
-            taxRateInvoice: 0,
-            agencyCommission: 0,
-        }
-    };
-    
-    addDocumentNonBlocking(collection(firestore, "sellers"), newSeller);
-    
-    toast({
-      title: 'Vendedor Adicionado!',
-      description: `O vendedor ${sellerName} foi adicionado. Sincronize para buscar os produtos.`,
-    });
-  };
   
   const handleSyncProducts = async (seller: WithId<Seller>) => {
     if (!firestore || !user) return;
@@ -175,10 +150,10 @@ export default function SellersPage() {
                 <CardTitle>Adicionar Nova Conexão</CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
-                <Button onClick={() => handleAddSeller('shopee')} disabled={isUserLoading || !!syncingSellerId}>
+                <Button onClick={() => router.push('/sellers/connect?platform=shopee')} disabled={isUserLoading || !!syncingSellerId}>
                   <PlusCircle className="mr-2 h-4 w-4" /> Conectar Shopee
                 </Button>
-                <Button onClick={() => handleAddSeller('mercadolivre')} disabled={isUserLoading || !!syncingSellerId}>
+                <Button onClick={() => router.push('/sellers/connect?platform=mercadolivre')} disabled={isUserLoading || !!syncingSellerId}>
                   <PlusCircle className="mr-2 h-4 w-4" /> Conectar Mercado Livre
                 </Button>
               </CardContent>
