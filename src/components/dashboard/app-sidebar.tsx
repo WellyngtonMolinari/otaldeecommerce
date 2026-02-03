@@ -8,6 +8,7 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   Sidebar,
   SidebarContent,
@@ -17,9 +18,10 @@ import {
   SidebarMenuButton,
   SidebarFooter,
 } from "@/components/ui/sidebar";
-import { Button } from "../ui/button";
 
 export function AppSidebar() {
+  const pathname = usePathname();
+
   return (
     <Sidebar variant="sidebar" collapsible="icon" side="left">
       <SidebarHeader>
@@ -35,18 +37,22 @@ export function AppSidebar() {
           <SidebarMenuItem>
             <SidebarMenuButton
               asChild
-              isActive
+              isActive={pathname === "/"}
               tooltip={{ children: "Dashboard" }}
             >
-              <Link href="#">
+              <Link href="/">
                 <LayoutDashboard />
                 <span>Dashboard</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild tooltip={{ children: "Products" }}>
-              <Link href="#">
+            <SidebarMenuButton
+              asChild
+              isActive={pathname.startsWith("/products")}
+              tooltip={{ children: "Products" }}
+            >
+              <Link href="/products">
                 <Package />
                 <span>Products</span>
               </Link>
