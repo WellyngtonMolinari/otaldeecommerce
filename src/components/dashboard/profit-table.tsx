@@ -32,14 +32,17 @@ import { Button } from "../ui/button";
 import { Skeleton } from "../ui/skeleton";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { useToast } from "@/hooks/use-toast";
+import { EditProductDialog } from "./edit-product-dialog";
 
 const mockProducts: Omit<Product, "id">[] = [
   {
     title: "Premium Wireless Headphones",
+    description: "Experience immersive sound with these noise-cancelling wireless headphones. Long-lasting battery and comfortable design for all-day wear.",
     external_id: "SHP12345",
     image_url: PlaceHolderImages.find(p => p.id === 'product-1')?.imageUrl ?? "",
     seller_id: doc(db, "sellers", "mock_seller_1"),
     status: "active",
+    inventory: { stock_quantity: 155 },
     financials: {
       sale_price: 299.9,
       cost_price: 120.0,
@@ -55,10 +58,12 @@ const mockProducts: Omit<Product, "id">[] = [
   },
   {
     title: "Ergonomic Mechanical Keyboard",
+    description: "A high-performance mechanical keyboard with customizable RGB lighting and ergonomic design for comfortable typing.",
     external_id: "ML67890",
     image_url: PlaceHolderImages.find(p => p.id === 'product-2')?.imageUrl ?? "",
     seller_id: doc(db, "sellers", "mock_seller_2"),
     status: "active",
+    inventory: { stock_quantity: 80 },
     financials: {
       sale_price: 450.0,
       cost_price: 210.0,
@@ -74,10 +79,12 @@ const mockProducts: Omit<Product, "id">[] = [
   },
   {
     title: "Smart Health Tracker Watch",
+    description: "Monitor your health and fitness goals with this stylish smart watch. Tracks heart rate, sleep, and various activities.",
     external_id: "SHP54321",
     image_url: PlaceHolderImages.find(p => p.id === 'product-3')?.imageUrl ?? "",
     seller_id: doc(db, "sellers", "mock_seller_1"),
     status: "inactive",
+    inventory: { stock_quantity: 0 },
     financials: {
       sale_price: 199.9,
       cost_price: 80.0,
@@ -97,6 +104,7 @@ export function ProfitTable({ sellerId }: { sellerId?: string }) {
   const [products, setProducts] = React.useState<Product[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [updatedRowIds, setUpdatedRowIds] = React.useState<Set<string>>(new Set());
+  const [editingProduct, setEditingProduct] = React.useState<Product | null>(null);
   const { toast } = useToast();
 
   React.useEffect(() => {
@@ -173,6 +181,9 @@ export function ProfitTable({ sellerId }: { sellerId?: string }) {
           })
         );
       },
+      editProduct: (product: Product) => {
+        setEditingProduct(product);
+      }
     },
   });
 
@@ -199,73 +210,86 @@ export function ProfitTable({ sellerId }: { sellerId?: string }) {
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Gerenciamento de Lucro</CardTitle>
-        <CardDescription>
-          Visualize e edite os custos dos seus produtos. As margens são atualizadas em tempo real.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="rounded-md border">
-          <Table>
-            <TableHeader>
-              {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id}>
-                  {headerGroup.headers.map((header) => (
-                    <TableHead key={header.id}>
-                      {header.isPlaceholder
-                        ? null
-                        : flexRender(
-                            header.column.columnDef.header,
-                            header.getContext()
-                          )}
-                    </TableHead>
-                  ))}
-                </TableRow>
-              ))}
-            </TableHeader>
-            <TableBody>
-              {loading ? (
-                Array.from({ length: 5 }).map((_, i) => (
-                  <TableRow key={i}>
-                    <TableCell colSpan={columns.length}>
-                      <Skeleton className="h-12 w-full" />
-                    </TableCell>
-                  </TableRow>
-                ))
-              ) : table.getRowModel().rows?.length ? (
-                table.getRowModel().rows.map((row) => (
-                  <TableRow
-                    key={row.id}
-                    data-state={row.getIsSelected() && "selected"}
-                    className={updatedRowIds.has(row.original.id) ? 'highlight-update' : ''}
-                  >
-                    {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id}>
-                        {flexRender(
-                          cell.column.columnDef.cell,
-                          cell.getContext()
-                        )}
-                      </TableCell>
+    <>
+      <Card>
+        <CardHeader>
+          <CardTitle>Gerenciamento de Lucro</CardTitle>
+          <CardDescription>
+            Visualize e edite os custos e preços dos seus produtos. As margens são atualizadas em tempo real.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="rounded-md border">
+            <Table>
+              <TableHeader>
+                {table.getHeaderGroups().map((headerGroup) => (
+                  <TableRow key={headerGroup.id}>
+                    {headerGroup.headers.map((header) => (
+                      <TableHead key={header.id}>
+                        {header.isPlaceholder
+                          ? null
+                          : flexRender(
+                              header.column.columnDef.header,
+                              header.getContext()
+                            )}
+                      </TableHead>
                     ))}
                   </TableRow>
-                ))
-              ) : (
-                <TableRow>
-                  <TableCell
-                    colSpan={columns.length}
-                    className="h-24 text-center"
-                  >
-                    <p className="mb-4">Nenhum produto encontrado para este vendedor.</p>
-                    <Button onClick={seedDatabase}>Popular com dados de exemplo</Button>
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </div>
-      </CardContent>
-    </Card>
+                ))}
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  Array.from({ length: 5 }).map((_, i) => (
+                    <TableRow key={i}>
+                      <TableCell colSpan={columns.length}>
+                        <Skeleton className="h-12 w-full" />
+                      </TableCell>
+                    </TableRow>
+                  ))
+                ) : table.getRowModel().rows?.length ? (
+                  table.getRowModel().rows.map((row) => (
+                    <TableRow
+                      key={row.id}
+                      data-state={row.getIsSelected() && "selected"}
+                      className={updatedRowIds.has(row.original.id) ? 'highlight-update' : ''}
+                    >
+                      {row.getVisibleCells().map((cell) => (
+                        <TableCell key={cell.id}>
+                          {flexRender(
+                            cell.column.columnDef.cell,
+                            cell.getContext()
+                          )}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell
+                      colSpan={columns.length}
+                      className="h-24 text-center"
+                    >
+                      <p className="mb-4">Nenhum produto encontrado para este vendedor.</p>
+                      <Button onClick={seedDatabase}>Popular com dados de exemplo</Button>
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+      {editingProduct && (
+        <EditProductDialog 
+          product={editingProduct}
+          isOpen={!!editingProduct}
+          onOpenChange={(open) => {
+            if (!open) {
+              setEditingProduct(null);
+            }
+          }}
+        />
+      )}
+    </>
   );
 }

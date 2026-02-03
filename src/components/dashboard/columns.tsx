@@ -9,6 +9,15 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import Image from "next/image";
+import { MoreHorizontal, Edit } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuLabel,
+} from "@/components/ui/dropdown-menu";
 
 // Helper for currency formatting
 const formatCurrency = (value: number) =>
@@ -153,6 +162,34 @@ export const columns: ColumnDef<Product>[] = [
         >
           {(value * 100).toFixed(2)}%
         </span>
+      );
+    },
+  },
+  {
+    id: "actions",
+    header: () => <div className="text-center">Ações</div>,
+    cell: ({ row, table }) => {
+      const product = row.original;
+      const meta = table.options.meta as any;
+
+      return (
+        <div className="text-center">
+            <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className="h-8 w-8 p-0">
+                <span className="sr-only">Abrir menu</span>
+                <MoreHorizontal className="h-4 w-4" />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Ações</DropdownMenuLabel>
+                <DropdownMenuItem onClick={() => meta.editProduct(product)}>
+                <Edit className="mr-2 h-4 w-4" />
+                Edição Avançada
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+            </DropdownMenu>
+        </div>
       );
     },
   },

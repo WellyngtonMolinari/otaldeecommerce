@@ -17,8 +17,12 @@ export interface Product {
   seller_id: DocumentReference<Seller>;
   external_id: string;
   title: string;
+  description?: string;
   image_url: string;
   status: 'active' | 'inactive';
+  inventory?: {
+    stock_quantity: number;
+  };
   financials: {
     sale_price: number;
     cost_price: number;
