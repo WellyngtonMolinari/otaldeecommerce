@@ -1,0 +1,34 @@
+import type { DocumentReference, Timestamp } from 'firebase/firestore';
+
+export interface Seller {
+  id: string;
+  platform: 'shopee' | 'mercadolivre';
+  seller_name: string;
+  access_token: string;
+  refresh_token: string;
+  config: {
+    tax_rate_invoice: number;
+    agency_commission: number;
+  };
+}
+
+export interface Product {
+  id: string;
+  seller_id: DocumentReference<Seller>;
+  external_id: string;
+  title: string;
+  image_url: string;
+  status: 'active' | 'inactive';
+  financials: {
+    sale_price: number;
+    cost_price: number;
+    platform_fee_fixed: number;
+    platform_fee_percent: number;
+    shipping_cost_seller: number;
+  };
+  computed: {
+    margin_value: number;
+    margin_percent: number;
+    last_updated: Timestamp;
+  };
+}

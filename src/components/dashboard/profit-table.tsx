@@ -1,0 +1,261 @@
+"use client";
+
+import * as React from "react";
+import {
+  getCoreRowModel,
+  useReactTable,
+  flexRender,
+} from "@tanstack/react-table";
+import {
+  collection,
+  onSnapshot,
+  query,
+  writeBatch,
+  doc,
+  serverTimestamp,
+} from "firebase/firestore";
+
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import type { Product } from "@/types";
+import { db } from "@/lib/firebase";
+import { columns } from "./columns";
+import { Button } from "../ui/button";
+import { Skeleton } from "../ui/skeleton";
+import { PlaceHolderImages } from "@/lib/placeholder-images";
+import { useToast } from "@/hooks/use-toast";
+
+const mockProducts: Omit<Product, "id">[] = [
+  {
+    title: "Premium Wireless Headphones",
+    external_id: "SHP12345",
+    image_url: PlaceHolderImages.find(p => p.id === 'product-1')?.imageUrl ?? "",
+    seller_id: doc(db, "sellers", "mock_seller_1"),
+    status: "active",
+    financials: {
+      sale_price: 299.9,
+      cost_price: 120.0,
+      platform_fee_fixed: 3.0,
+      platform_fee_percent: 0.18,
+      shipping_cost_seller: 15.0,
+    },
+    computed: {
+      margin_value: 0,
+      margin_percent: 0,
+      last_updated: serverTimestamp() as any,
+    },
+  },
+  {
+    title: "Ergonomic Mechanical Keyboard",
+    external_id: "ML67890",
+    image_url: PlaceHolderImages.find(p => p.id === 'product-2')?.imageUrl ?? "",
+    seller_id: doc(db, "sellers", "mock_seller_2"),
+    status: "active",
+    financials: {
+      sale_price: 450.0,
+      cost_price: 210.0,
+      platform_fee_fixed: 5.0,
+      platform_fee_percent: 0.2,
+      shipping_cost_seller: 25.0,
+    },
+    computed: {
+      margin_value: 0,
+      margin_percent: 0,
+      last_updated: serverTimestamp() as any,
+    },
+  },
+  {
+    title: "Smart Health Tracker Watch",
+    external_id: "SHP54321",
+    image_url: PlaceHolderImages.find(p => p.id === 'product-3')?.imageUrl ?? "",
+    seller_id: doc(db, "sellers", "mock_seller_1"),
+    status: "inactive",
+    financials: {
+      sale_price: 199.9,
+      cost_price: 80.0,
+      platform_fee_fixed: 3.0,
+      platform_fee_percent: 0.18,
+      shipping_cost_seller: 10.0,
+    },
+    computed: {
+      margin_value: 0,
+      margin_percent: 0,
+      last_updated: serverTimestamp() as any,
+    },
+  },
+];
+
+export function ProfitTable() {
+  const [products, setProducts] = React.useState<Product[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [updatedRowIds, setUpdatedRowIds] = React.useState<Set<string>>(new Set());
+  const { toast } = useToast();
+
+  React.useEffect(() => {
+    const q = query(collection(db, "products"));
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const updatedIds = new Set<string>();
+        snapshot.docChanges().forEach((change) => {
+          if (change.type === "modified") {
+            updatedIds.add(change.doc.id);
+          }
+        });
+
+        if (updatedIds.size > 0) {
+          setUpdatedRowIds((current) => new Set([...Array.from(current), ...Array.from(updatedIds)]));
+          setTimeout(() => {
+            setUpdatedRowIds((current) => {
+              const newSet = new Set(current);
+              updatedIds.forEach((id) => newSet.delete(id));
+              return newSet;
+            });
+          }, 1500);
+        }
+
+        const productData = snapshot.docs.map((doc) => ({
+          ...(doc.data() as Omit<Product, "id">),
+          id: doc.id,
+        }));
+        setProducts(productData);
+        setLoading(false);
+      },
+      (error) => {
+        console.error("Error fetching products:", error);
+        setLoading(false);
+        toast({
+          variant: "destructive",
+          title: "Connection Error",
+          description: "Could not connect to the database. Please check your Firebase setup and internet connection.",
+        });
+      }
+    );
+
+    return () => unsubscribe();
+  }, [toast]);
+
+  const table = useReactTable({
+    data: products,
+    columns,
+    getCoreRowModel: getCoreRowModel(),
+    meta: {
+      updateData: (rowIndex: number, columnId: string, value: any) => {
+        setProducts((old) =>
+          old.map((row, index) => {
+            if (index === rowIndex) {
+              return {
+                ...old[rowIndex],
+                financials: {
+                  ...old[rowIndex].financials,
+                  [columnId]: value,
+                },
+              };
+            }
+            return row;
+          })
+        );
+      },
+    },
+  });
+
+  const seedDatabase = async () => {
+    try {
+      const batch = writeBatch(db);
+      mockProducts.forEach((product) => {
+        const docRef = doc(collection(db, "products"));
+        batch.set(docRef, product);
+      });
+      await batch.commit();
+      toast({
+        title: "Database Seeded",
+        description: `${mockProducts.length} products have been added.`,
+      });
+    } catch (error) {
+      console.error("Error seeding database: ", error);
+      toast({
+        variant: "destructive",
+        title: "Seeding Failed",
+        description: "Could not seed the database. Check console for errors.",
+      });
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Profit Management</CardTitle>
+        <CardDescription>
+          View and edit your product costs. Margins are updated in real-time.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="rounded-md border">
+          <Table>
+            <TableHeader>
+              {table.getHeaderGroups().map((headerGroup) => (
+                <TableRow key={headerGroup.id}>
+                  {headerGroup.headers.map((header) => (
+                    <TableHead key={header.id}>
+                      {header.isPlaceholder
+                        ? null
+                        : flexRender(
+                            header.column.columnDef.header,
+                            header.getContext()
+                          )}
+                    </TableHead>
+                  ))}
+                </TableRow>
+              ))}
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                Array.from({ length: 5 }).map((_, i) => (
+                  <TableRow key={i}>
+                    <TableCell colSpan={columns.length}>
+                      <Skeleton className="h-12 w-full" />
+                    </TableCell>
+                  </TableRow>
+                ))
+              ) : table.getRowModel().rows?.length ? (
+                table.getRowModel().rows.map((row) => (
+                  <TableRow
+                    key={row.id}
+                    data-state={row.getIsSelected() && "selected"}
+                    className={updatedRowIds.has(row.original.id) ? 'highlight-update' : ''}
+                  >
+                    {row.getVisibleCells().map((cell) => (
+                      <TableCell key={cell.id}>
+                        {flexRender(
+                          cell.column.columnDef.cell,
+                          cell.getContext()
+                        )}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))
+              ) : (
+                <TableRow>
+                  <TableCell
+                    colSpan={columns.length}
+                    className="h-24 text-center"
+                  >
+                    <p className="mb-4">No products found.</p>
+                    <Button onClick={seedDatabase}>Seed with Sample Data</Button>
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
