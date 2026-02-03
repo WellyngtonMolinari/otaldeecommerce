@@ -1,11 +1,12 @@
 "use client";
 
 import { AppHeader } from "@/components/dashboard/app-header";
-import { ProfitTable } from "@/components/dashboard/profit-table";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { DollarSign, Package, TrendingUp, Users } from "lucide-react";
 import dynamic from "next/dynamic";
+import { RevenueChart } from "@/components/dashboard/revenue-chart";
+import { SalesByChannelChart } from "@/components/dashboard/sales-by-channel-chart";
 
 const AppSidebar = dynamic(
   () => import("@/components/dashboard/app-sidebar").then((mod) => mod.AppSidebar),
@@ -61,7 +62,14 @@ export default function DashboardPage() {
               </CardContent>
             </Card>
           </div>
-          <ProfitTable />
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-7">
+            <div className="lg:col-span-4">
+              <RevenueChart />
+            </div>
+            <div className="lg:col-span-3">
+              <SalesByChannelChart />
+            </div>
+          </div>
         </main>
       </SidebarInset>
     </SidebarProvider>
