@@ -10,6 +10,7 @@ import { SalesByChannelChart } from "@/components/dashboard/sales-by-channel-cha
 import { useState, useEffect } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 
 const AppSidebar = dynamic(
   () => import("@/components/dashboard/app-sidebar").then((mod) => mod.AppSidebar),
@@ -100,7 +101,9 @@ export default function DashboardPage() {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">{summary.revenue}</div>
-                <p className="text-xs text-muted-foreground">{summary.revenueChange}</p>
+                <p className={cn("text-xs", summary.revenueChange.startsWith('+') ? 'text-accent' : summary.revenueChange.startsWith('-') ? 'text-destructive' : 'text-muted-foreground')}>
+                  {summary.revenueChange}
+                </p>
               </CardContent>
             </Card>
             <Card>
@@ -109,8 +112,12 @@ export default function DashboardPage() {
                 <TrendingUp className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold text-accent-foreground">{summary.avgMargin}</div>
-                <p className="text-xs text-muted-foreground">{summary.avgMarginChange}</p>
+                <div className={cn("text-2xl font-bold", summary.avgMargin.startsWith('+') ? 'text-accent' : 'text-destructive')}>
+                  {summary.avgMargin}
+                </div>
+                <p className={cn("text-xs", summary.avgMarginChange.startsWith('+') ? 'text-accent' : summary.avgMarginChange.startsWith('-') ? 'text-destructive' : 'text-muted-foreground')}>
+                  {summary.avgMarginChange}
+                </p>
               </CardContent>
             </Card>
             <Card>

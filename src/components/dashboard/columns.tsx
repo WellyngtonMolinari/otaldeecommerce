@@ -159,7 +159,7 @@ export const columns: ColumnDef<Product>[] = [
         <span
           className={cn(
             "font-medium",
-            value > 0 ? "text-accent-foreground" : "text-destructive"
+            value > 0 ? "text-accent" : value < 0 ? "text-destructive" : ""
           )}
         >
           {formatCurrency(value)}
@@ -176,7 +176,7 @@ export const columns: ColumnDef<Product>[] = [
         <span
           className={cn(
             "font-medium",
-            value > 0 ? "text-accent-foreground" : "text-destructive"
+            value > 0 ? "text-accent" : value < 0 ? "text-destructive" : ""
           )}
         >
           {(value * 100).toFixed(2)}%
