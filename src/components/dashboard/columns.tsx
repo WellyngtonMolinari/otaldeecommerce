@@ -33,7 +33,7 @@ const EditableCell = ({
   column,
   table,
 }: {
-  getValue: () as any;
+  getValue: () => any;
   row: any;
   column: any;
   table: TanstackTable<Product>;
