@@ -54,7 +54,6 @@ service cloud.firestore {
      */
     match /sellers/{sellerId} {
       allow get: if resource.data.ownerId == request.auth.uid;
-      allow list: if isSignedIn() && request.query.string('ownerId') == request.auth.uid;
       allow create: if request.resource.data.ownerId == request.auth.uid;
       allow update: if resource.data.ownerId == request.auth.uid && request.resource.data.ownerId == resource.data.ownerId;
       allow delete: if resource.data.ownerId == request.auth.uid;
@@ -69,7 +68,6 @@ service cloud.firestore {
      */
     match /products/{productId} {
       allow get: if resource.data.ownerId == request.auth.uid;
-      allow list: if isSignedIn() && request.query.string('ownerId') == request.auth.uid;
       allow create: if request.resource.data.ownerId == request.auth.uid;
       allow update: if resource.data.ownerId == request.auth.uid && request.resource.data.ownerId == resource.data.ownerId;
       allow delete: if resource.data.ownerId == request.auth.uid;
