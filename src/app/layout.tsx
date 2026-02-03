@@ -4,7 +4,7 @@ import { Toaster } from "@/components/ui/toaster"
 
 export const metadata: Metadata = {
   title: 'MarginPilot',
-  description: 'SaaS for E-commerce Profit Margin Management',
+  description: 'SaaS para Gestão de Margem de Lucro em E-commerce',
 };
 
 export default function RootLayout({

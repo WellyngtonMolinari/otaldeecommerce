@@ -75,7 +75,7 @@ const EditableCell = ({
 export const columns: ColumnDef<Product>[] = [
   {
     accessorKey: "title",
-    header: "Product",
+    header: "Produto",
     cell: ({ row }) => {
       const product = row.original;
       return (
@@ -114,17 +114,17 @@ export const columns: ColumnDef<Product>[] = [
   },
   {
     accessorKey: "financials.sale_price",
-    header: "Sale Price",
+    header: "Preço de Venda",
     cell: ({ getValue }) => formatCurrency(getValue<number>()),
   },
   {
     accessorKey: "financials.cost_price",
-    header: "Cost Price",
+    header: "Preço de Custo",
     cell: EditableCell,
   },
   {
     accessorKey: "computed.margin_value",
-    header: "Margin (Value)",
+    header: "Margem (Valor)",
     cell: ({ row }) => {
       const value = row.original.computed.margin_value;
       return (
@@ -141,7 +141,7 @@ export const columns: ColumnDef<Product>[] = [
   },
   {
     accessorKey: "computed.margin_percent",
-    header: "Margin (%)",
+    header: "Margem (%)",
     cell: ({ row }) => {
       const value = row.original.computed.margin_percent;
       return (

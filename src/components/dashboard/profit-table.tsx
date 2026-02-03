@@ -133,8 +133,8 @@ export function ProfitTable() {
         setLoading(false);
         toast({
           variant: "destructive",
-          title: "Connection Error",
-          description: "Could not connect to the database. Please check your Firebase setup and internet connection.",
+          title: "Erro de Conexão",
+          description: "Não foi possível conectar ao banco de dados. Verifique sua configuração do Firebase e conexão com a internet.",
         });
       }
     );
@@ -175,15 +175,15 @@ export function ProfitTable() {
       });
       await batch.commit();
       toast({
-        title: "Database Seeded",
-        description: `${mockProducts.length} products have been added.`,
+        title: "Banco de dados populado",
+        description: `${mockProducts.length} produtos foram adicionados.`,
       });
     } catch (error) {
       console.error("Error seeding database: ", error);
       toast({
         variant: "destructive",
-        title: "Seeding Failed",
-        description: "Could not seed the database. Check console for errors.",
+        title: "Falha ao popular",
+        description: "Não foi possível popular o banco de dados. Verifique o console para erros.",
       });
     }
   };
@@ -191,9 +191,9 @@ export function ProfitTable() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Profit Management</CardTitle>
+        <CardTitle>Gerenciamento de Lucro</CardTitle>
         <CardDescription>
-          View and edit your product costs. Margins are updated in real-time.
+          Visualize e edite os custos dos seus produtos. As margens são atualizadas em tempo real.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -247,8 +247,8 @@ export function ProfitTable() {
                     colSpan={columns.length}
                     className="h-24 text-center"
                   >
-                    <p className="mb-4">No products found.</p>
-                    <Button onClick={seedDatabase}>Seed with Sample Data</Button>
+                    <p className="mb-4">Nenhum produto encontrado.</p>
+                    <Button onClick={seedDatabase}>Popular com dados de exemplo</Button>
                   </TableCell>
                 </TableRow>
               )}

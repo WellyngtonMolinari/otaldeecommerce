@@ -38,11 +38,11 @@ export function AppSidebar() {
             <SidebarMenuButton
               asChild
               isActive={pathname === "/"}
-              tooltip={{ children: "Dashboard" }}
+              tooltip={{ children: "Painel" }}
             >
               <Link href="/">
                 <LayoutDashboard />
-                <span>Dashboard</span>
+                <span>Painel</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -50,19 +50,19 @@ export function AppSidebar() {
             <SidebarMenuButton
               asChild
               isActive={pathname.startsWith("/products")}
-              tooltip={{ children: "Products" }}
+              tooltip={{ children: "Produtos" }}
             >
               <Link href="/products">
                 <Package />
-                <span>Products</span>
+                <span>Produtos</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild tooltip={{ children: "Sellers" }}>
-              <Link href="#">
+            <SidebarMenuButton asChild isActive={pathname.startsWith("/sellers")} tooltip={{ children: "Vendedores" }}>
+              <Link href="/sellers">
                 <Users />
-                <span>Sellers</span>
+                <span>Vendedores</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -71,10 +71,10 @@ export function AppSidebar() {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild tooltip={{ children: "Settings" }}>
+            <SidebarMenuButton asChild tooltip={{ children: "Configurações" }}>
               <Link href="#">
                 <Settings />
-                <span>Settings</span>
+                <span>Configurações</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
