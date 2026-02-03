@@ -13,6 +13,7 @@ import {
   writeBatch,
   doc,
   serverTimestamp,
+  where,
 } from "firebase/firestore";
 
 import {
@@ -92,14 +93,23 @@ const mockProducts: Omit<Product, "id">[] = [
   },
 ];
 
-export function ProfitTable() {
+export function ProfitTable({ sellerId }: { sellerId?: string }) {
   const [products, setProducts] = React.useState<Product[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [updatedRowIds, setUpdatedRowIds] = React.useState<Set<string>>(new Set());
   const { toast } = useToast();
 
   React.useEffect(() => {
-    const q = query(collection(db, "products"));
+    const productsCollection = collection(db, "products");
+    let q;
+
+    if (sellerId && sellerId !== 'all') {
+        q = query(productsCollection, where("seller_id", "==", doc(db, "sellers", sellerId)));
+    } else {
+        q = query(productsCollection);
+    }
+    
+    setLoading(true);
     const unsubscribe = onSnapshot(
       q,
       (snapshot) => {
@@ -140,7 +150,7 @@ export function ProfitTable() {
     );
 
     return () => unsubscribe();
-  }, [toast]);
+  }, [toast, sellerId]);
 
   const table = useReactTable({
     data: products,
@@ -247,7 +257,7 @@ export function ProfitTable() {
                     colSpan={columns.length}
                     className="h-24 text-center"
                   >
-                    <p className="mb-4">Nenhum produto encontrado.</p>
+                    <p className="mb-4">Nenhum produto encontrado para este vendedor.</p>
                     <Button onClick={seedDatabase}>Popular com dados de exemplo</Button>
                   </TableCell>
                 </TableRow>

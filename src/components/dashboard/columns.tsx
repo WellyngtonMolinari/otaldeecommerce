@@ -38,7 +38,7 @@ const EditableCell = ({
     if (!isNaN(numericValue) && numericValue !== initialValue) {
       const productRef = doc(db, "products", row.original.id);
       await updateDoc(productRef, {
-        "financials.cost_price": numericValue,
+        [column.id]: numericValue,
       });
     } else {
         setValue(initialValue);
@@ -115,7 +115,7 @@ export const columns: ColumnDef<Product>[] = [
   {
     accessorKey: "financials.sale_price",
     header: "Preço de Venda",
-    cell: ({ getValue }) => formatCurrency(getValue<number>()),
+    cell: EditableCell,
   },
   {
     accessorKey: "financials.cost_price",
