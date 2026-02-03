@@ -4,7 +4,7 @@ import * as React from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { doc, updateDoc } from 'firebase/firestore';
+import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import Image from 'next/image';
 
 import { Button } from '@/components/ui/button';
@@ -29,6 +29,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import type { Product } from '@/types';
 import { db } from '@/lib/firebase';
+import { Separator } from '../ui/separator';
 
 interface EditProductDialogProps {
   product: Product;
@@ -41,6 +42,13 @@ const formSchema = z.object({
   description: z.string().optional(),
   inventory: z.object({
       stock_quantity: z.coerce.number().int().min(0, 'O estoque não pode ser negativo.'),
+  }),
+  financials: z.object({
+    sale_price: z.coerce.number().min(0, 'O preço de venda deve ser positivo.'),
+    cost_price: z.coerce.number().min(0, 'O preço de custo deve ser positivo.'),
+    platform_fee_fixed: z.coerce.number().min(0, 'A taxa fixa deve ser positiva.'),
+    platform_fee_percent: z.coerce.number().min(0, 'A taxa percentual deve ser positiva.').max(1, 'A taxa deve ser entre 0 (0%) e 1 (100%).'),
+    shipping_cost_seller: z.coerce.number().min(0, 'O custo de envio deve ser positivo.'),
   }),
   image_url: z.string().url('URL da imagem inválida.').optional(),
 });
@@ -56,6 +64,13 @@ export function EditProductDialog({ product, isOpen, onOpenChange }: EditProduct
       inventory: {
         stock_quantity: product.inventory?.stock_quantity ?? 0,
       },
+      financials: {
+        sale_price: product.financials?.sale_price ?? 0,
+        cost_price: product.financials?.cost_price ?? 0,
+        platform_fee_fixed: product.financials?.platform_fee_fixed ?? 0,
+        platform_fee_percent: product.financials?.platform_fee_percent ?? 0,
+        shipping_cost_seller: product.financials?.shipping_cost_seller ?? 0,
+      },
       image_url: product.image_url || '',
     },
   });
@@ -68,6 +83,13 @@ export function EditProductDialog({ product, isOpen, onOpenChange }: EditProduct
             inventory: {
                 stock_quantity: product.inventory?.stock_quantity ?? 0,
             },
+            financials: {
+              sale_price: product.financials?.sale_price ?? 0,
+              cost_price: product.financials?.cost_price ?? 0,
+              platform_fee_fixed: product.financials?.platform_fee_fixed ?? 0,
+              platform_fee_percent: product.financials?.platform_fee_percent ?? 0,
+              shipping_cost_seller: product.financials?.shipping_cost_seller ?? 0,
+            },
             image_url: product.image_url || '',
         });
     }
@@ -76,11 +98,22 @@ export function EditProductDialog({ product, isOpen, onOpenChange }: EditProduct
   async function onSubmit(values: z.infer<typeof formSchema>) {
     try {
       const productRef = doc(db, 'products', product.id);
+      
+      const { sale_price, cost_price, platform_fee_percent, platform_fee_fixed, shipping_cost_seller } = values.financials;
+      const platform_fee = sale_price * platform_fee_percent + platform_fee_fixed;
+      const total_costs = cost_price + platform_fee + shipping_cost_seller;
+      const margin_value = sale_price - total_costs;
+      const margin_percent = sale_price > 0 ? margin_value / sale_price : 0;
+
       await updateDoc(productRef, {
         title: values.title,
         description: values.description,
         image_url: values.image_url,
         inventory: values.inventory,
+        financials: values.financials,
+        "computed.margin_value": margin_value,
+        "computed.margin_percent": margin_percent,
+        "computed.last_updated": serverTimestamp(),
       });
       toast({
         title: 'Produto atualizado!',
@@ -173,6 +206,65 @@ export function EditProductDialog({ product, isOpen, onOpenChange }: EditProduct
                 </FormItem>
               )}
             />
+            <Separator className="my-4" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <FormField
+                    control={form.control}
+                    name="financials.sale_price"
+                    render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Preço de Venda (R$)</FormLabel>
+                            <FormControl><Input type="number" step="0.01" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                />
+                 <FormField
+                    control={form.control}
+                    name="financials.cost_price"
+                    render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Preço de Custo (R$)</FormLabel>
+                            <FormControl><Input type="number" step="0.01" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                />
+                 <FormField
+                    control={form.control}
+                    name="financials.shipping_cost_seller"
+                    render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Custo de Envio (R$)</FormLabel>
+                            <FormControl><Input type="number" step="0.01" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                />
+                 <FormField
+                    control={form.control}
+                    name="financials.platform_fee_fixed"
+                    render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Taxa Fixa da Plataforma (R$)</FormLabel>
+                            <FormControl><Input type="number" step="0.01" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                />
+                 <FormField
+                    control={form.control}
+                    name="financials.platform_fee_percent"
+                    render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Taxa Percentual da Plataforma</FormLabel>
+                            <FormControl><Input type="number" step="0.01" placeholder="Ex: 0.18 para 18%" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                />
+            </div>
+
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                 Cancelar

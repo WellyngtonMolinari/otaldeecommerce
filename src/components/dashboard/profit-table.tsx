@@ -34,7 +34,7 @@ import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { useToast } from "@/hooks/use-toast";
 import { EditProductDialog } from "./edit-product-dialog";
 
-const mockProducts: Omit<Product, "id">[] = [
+const mockProducts: Omit<Product, "id" | "computed">[] = [
   {
     title: "Premium Wireless Headphones",
     description: "Experience immersive sound with these noise-cancelling wireless headphones. Long-lasting battery and comfortable design for all-day wear.",
@@ -49,11 +49,6 @@ const mockProducts: Omit<Product, "id">[] = [
       platform_fee_fixed: 3.0,
       platform_fee_percent: 0.18,
       shipping_cost_seller: 15.0,
-    },
-    computed: {
-      margin_value: 0,
-      margin_percent: 0,
-      last_updated: serverTimestamp() as any,
     },
   },
   {
@@ -71,11 +66,6 @@ const mockProducts: Omit<Product, "id">[] = [
       platform_fee_percent: 0.2,
       shipping_cost_seller: 25.0,
     },
-    computed: {
-      margin_value: 0,
-      margin_percent: 0,
-      last_updated: serverTimestamp() as any,
-    },
   },
   {
     title: "Smart Health Tracker Watch",
@@ -91,11 +81,6 @@ const mockProducts: Omit<Product, "id">[] = [
       platform_fee_fixed: 3.0,
       platform_fee_percent: 0.18,
       shipping_cost_seller: 10.0,
-    },
-    computed: {
-      margin_value: 0,
-      margin_percent: 0,
-      last_updated: serverTimestamp() as any,
     },
   },
 ];
@@ -192,7 +177,24 @@ export function ProfitTable({ sellerId }: { sellerId?: string }) {
       const batch = writeBatch(db);
       mockProducts.forEach((product) => {
         const docRef = doc(collection(db, "products"));
-        batch.set(docRef, product);
+        
+        // Calculate margins before seeding
+        const { sale_price, cost_price, platform_fee_percent, platform_fee_fixed, shipping_cost_seller } = product.financials;
+        const platform_fee = sale_price * platform_fee_percent + platform_fee_fixed;
+        const total_costs = cost_price + platform_fee + shipping_cost_seller;
+        const margin_value = sale_price - total_costs;
+        const margin_percent = sale_price > 0 ? margin_value / sale_price : 0;
+        
+        const finalProduct = {
+            ...product,
+            computed: {
+                margin_value,
+                margin_percent,
+                last_updated: serverTimestamp(),
+            }
+        };
+
+        batch.set(docRef, finalProduct);
       });
       await batch.commit();
       toast({

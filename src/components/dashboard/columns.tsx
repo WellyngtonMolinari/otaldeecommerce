@@ -3,7 +3,7 @@
 import * as React from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { Product } from "@/types";
-import { doc, updateDoc } from "firebase/firestore";
+import { doc, updateDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -45,9 +45,28 @@ const EditableCell = ({
     setIsEditing(false);
     const numericValue = parseFloat(value);
     if (!isNaN(numericValue) && numericValue !== initialValue) {
-      const productRef = doc(db, "products", row.original.id);
+      const product = row.original as Product;
+      const productRef = doc(db, "products", product.id);
+      
+      const updatedFinancials = { ...product.financials };
+      if (column.id === 'financials.sale_price') {
+        updatedFinancials.sale_price = numericValue;
+      } else if (column.id === 'financials.cost_price') {
+        updatedFinancials.cost_price = numericValue;
+      }
+
+      // Recalculate margins
+      const { sale_price, cost_price, platform_fee_percent, platform_fee_fixed, shipping_cost_seller } = updatedFinancials;
+      const platform_fee = sale_price * platform_fee_percent + platform_fee_fixed;
+      const total_costs = cost_price + platform_fee + shipping_cost_seller;
+      const margin_value = sale_price - total_costs;
+      const margin_percent = sale_price > 0 ? margin_value / sale_price : 0;
+
       await updateDoc(productRef, {
         [column.id]: numericValue,
+        'computed.margin_value': margin_value,
+        'computed.margin_percent': margin_percent,
+        'computed.last_updated': serverTimestamp(),
       });
     } else {
         setValue(initialValue);
