@@ -6,6 +6,10 @@
       "type": "object",
       "description": "Represents a seller account connected to the system.",
       "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "The UID of the user who owns this seller account."
+        },
         "id": {
           "type": "string",
           "description": "Unique identifier for the seller account."
@@ -33,6 +37,7 @@
         }
       },
       "required": [
+        "ownerId",
         "id",
         "platform",
         "sellerName",
@@ -47,6 +52,10 @@
       "type": "object",
       "description": "Represents a product being sold by a seller on an e-commerce platform.",
       "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "The UID of the user who owns this product."
+        },
         "id": {
           "type": "string",
           "description": "Unique identifier for the product (composed of platform + item_id)."
@@ -81,6 +90,7 @@
         }
       },
       "required": [
+        "ownerId",
         "id",
         "sellerId",
         "externalId",
@@ -94,7 +104,6 @@
   },
   "auth": {
     "providers": [
-      "password",
       "anonymous"
     ]
   },

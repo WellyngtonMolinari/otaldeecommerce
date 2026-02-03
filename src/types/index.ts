@@ -1,7 +1,8 @@
-import type { DocumentReference, Timestamp } from 'firebase/firestore';
+import type { Timestamp } from 'firebase/firestore';
 
 export interface Seller {
   id: string;
+  ownerId: string;
   platform: 'shopee' | 'mercadolivre';
   seller_name: string;
   access_token: string;
@@ -14,7 +15,8 @@ export interface Seller {
 
 export interface Product {
   id: string;
-  seller_id: DocumentReference<Seller>;
+  ownerId: string;
+  seller_id: string;
   external_id: string;
   title: string;
   description?: string;

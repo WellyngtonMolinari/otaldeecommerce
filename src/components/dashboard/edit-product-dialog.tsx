@@ -4,7 +4,7 @@ import * as React from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, serverTimestamp, type Firestore } from 'firebase/firestore';
 import Image from 'next/image';
 
 import { Button } from '@/components/ui/button';
@@ -28,13 +28,14 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import type { Product } from '@/types';
-import { db } from '@/lib/firebase';
 import { Separator } from '../ui/separator';
+import { updateDocumentNonBlocking } from '@/firebase';
 
 interface EditProductDialogProps {
   product: Product;
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
+  firestore: Firestore;
 }
 
 const formSchema = z.object({
@@ -53,7 +54,7 @@ const formSchema = z.object({
   image_url: z.string().url('URL da imagem inválida.').optional(),
 });
 
-export function EditProductDialog({ product, isOpen, onOpenChange }: EditProductDialogProps) {
+export function EditProductDialog({ product, isOpen, onOpenChange, firestore }: EditProductDialogProps) {
   const { toast } = useToast();
   
   const form = useForm<z.infer<typeof formSchema>>({
@@ -96,38 +97,32 @@ export function EditProductDialog({ product, isOpen, onOpenChange }: EditProduct
   }, [product, form]);
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    try {
-      const productRef = doc(db, 'products', product.id);
-      
-      const { sale_price, cost_price, platform_fee_percent, platform_fee_fixed, shipping_cost_seller } = values.financials;
-      const platform_fee = sale_price * platform_fee_percent + platform_fee_fixed;
-      const total_costs = cost_price + platform_fee + shipping_cost_seller;
-      const margin_value = sale_price - total_costs;
-      const margin_percent = sale_price > 0 ? margin_value / sale_price : 0;
+    const productRef = doc(firestore, 'products', product.id);
+    
+    const { sale_price, cost_price, platform_fee_percent, platform_fee_fixed, shipping_cost_seller } = values.financials;
+    const platform_fee = sale_price * platform_fee_percent + platform_fee_fixed;
+    const total_costs = cost_price + platform_fee + shipping_cost_seller;
+    const margin_value = sale_price - total_costs;
+    const margin_percent = sale_price > 0 ? margin_value / sale_price : 0;
 
-      await updateDoc(productRef, {
-        title: values.title,
-        description: values.description,
-        image_url: values.image_url,
-        inventory: values.inventory,
-        financials: values.financials,
-        "computed.margin_value": margin_value,
-        "computed.margin_percent": margin_percent,
-        "computed.last_updated": serverTimestamp(),
-      });
-      toast({
-        title: 'Produto atualizado!',
-        description: `O produto "${values.title}" foi atualizado com sucesso.`,
-      });
-      onOpenChange(false);
-    } catch (error) {
-      console.error('Error updating product:', error);
-      toast({
-        variant: 'destructive',
-        title: 'Erro ao atualizar',
-        description: 'Não foi possível atualizar o produto. Tente novamente.',
-      });
-    }
+    const updatePayload = {
+      title: values.title,
+      description: values.description,
+      image_url: values.image_url,
+      inventory: values.inventory,
+      financials: values.financials,
+      "computed.margin_value": margin_value,
+      "computed.margin_percent": margin_percent,
+      "computed.last_updated": serverTimestamp(),
+    };
+    
+    updateDocumentNonBlocking(productRef, updatePayload);
+
+    toast({
+      title: 'Produto atualizado!',
+      description: `As alterações em "${values.title}" foram salvas.`,
+    });
+    onOpenChange(false);
   }
 
   return (

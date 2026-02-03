@@ -1,10 +1,9 @@
 "use client";
 
 import * as React from "react";
-import type { ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef, Table as TanstackTable } from "@tanstack/react-table";
 import type { Product } from "@/types";
-import { doc, updateDoc, serverTimestamp } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { doc, serverTimestamp, type Firestore } from "firebase/firestore";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -18,6 +17,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu";
+import { updateDocumentNonBlocking } from "@/firebase";
 
 // Helper for currency formatting
 const formatCurrency = (value: number) =>
@@ -31,47 +31,61 @@ const EditableCell = ({
   getValue,
   row,
   column,
+  table,
 }: {
-  getValue: () => any;
+  getValue: () as any;
   row: any;
   column: any;
+  table: TanstackTable<Product>;
 }) => {
   const initialValue = getValue();
   const [value, setValue] = React.useState(initialValue);
   const [isEditing, setIsEditing] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
+  const { firestore } = table.options.meta as any;
 
-  const onBlur = async () => {
+  const onBlur = () => {
     setIsEditing(false);
     const numericValue = parseFloat(value);
-    if (!isNaN(numericValue) && numericValue !== initialValue) {
-      const product = row.original as Product;
-      const productRef = doc(db, "products", product.id);
-      
-      const updatedFinancials = { ...product.financials };
-      if (column.id === 'financials.sale_price') {
-        updatedFinancials.sale_price = numericValue;
-      } else if (column.id === 'financials.cost_price') {
-        updatedFinancials.cost_price = numericValue;
-      }
 
-      // Recalculate margins
-      const { sale_price, cost_price, platform_fee_percent, platform_fee_fixed, shipping_cost_seller } = updatedFinancials;
-      const platform_fee = sale_price * platform_fee_percent + platform_fee_fixed;
-      const total_costs = cost_price + platform_fee + shipping_cost_seller;
-      const margin_value = sale_price - total_costs;
-      const margin_percent = sale_price > 0 ? margin_value / sale_price : 0;
+    if (isNaN(numericValue) || numericValue === initialValue) {
+      setValue(initialValue);
+      return;
+    }
 
-      await updateDoc(productRef, {
-        [column.id]: numericValue,
+    const product = row.original as Product;
+    const productRef = doc(firestore as Firestore, "products", product.id);
+    
+    const updatedFinancials = { ...product.financials };
+    let fieldToUpdate: string | null = null;
+
+    if (column.id === 'financials.sale_price') {
+      updatedFinancials.sale_price = numericValue;
+      fieldToUpdate = 'financials.sale_price';
+    } else if (column.id === 'financials.cost_price') {
+      updatedFinancials.cost_price = numericValue;
+      fieldToUpdate = 'financials.cost_price';
+    }
+
+    if (!fieldToUpdate) return;
+
+    // Recalculate margins
+    const { sale_price, cost_price, platform_fee_percent, platform_fee_fixed, shipping_cost_seller } = updatedFinancials;
+    const platform_fee = sale_price * (platform_fee_percent || 0) + (platform_fee_fixed || 0);
+    const total_costs = (cost_price || 0) + platform_fee + (shipping_cost_seller || 0);
+    const margin_value = sale_price - total_costs;
+    const margin_percent = sale_price > 0 ? margin_value / sale_price : 0;
+    
+    const updatePayload = {
+        [fieldToUpdate]: numericValue,
         'computed.margin_value': margin_value,
         'computed.margin_percent': margin_percent,
         'computed.last_updated': serverTimestamp(),
-      });
-    } else {
-        setValue(initialValue);
-    }
+    };
+
+    updateDocumentNonBlocking(productRef, updatePayload);
   };
+
 
   React.useEffect(() => {
     setValue(initialValue);
