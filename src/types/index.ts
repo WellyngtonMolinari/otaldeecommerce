@@ -1,5 +1,3 @@
-import type { Timestamp } from 'firebase/firestore';
-
 export interface Seller {
   id: string;
   ownerId: string;
@@ -35,6 +33,6 @@ export interface Product {
   computed: {
     marginValue: number;
     marginPercent: number;
-    lastUpdated: Timestamp;
+    lastUpdated: number; // Changed from Timestamp to number
   };
 }

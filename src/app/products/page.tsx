@@ -7,8 +7,6 @@ import dynamic from "next/dynamic";
 import { useState, useEffect } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { useCollection, useFirebase, useMemoFirebase, initiateAnonymousSignIn, type WithId } from "@/firebase";
-import { collection, query, where } from "firebase/firestore";
 import type { Seller } from "@/types";
 
 const AppSidebar = dynamic(
@@ -18,20 +16,25 @@ const AppSidebar = dynamic(
 
 export default function ProductsPage() {
   const [selectedSeller, setSelectedSeller] = useState<string>("all");
-  const { firestore, auth, user, isUserLoading } = useFirebase();
+  const [sellers, setSellers] = useState<Seller[]>([]);
+  const [sellersLoading, setSellersLoading] = useState(true);
 
   useEffect(() => {
-    if (!isUserLoading && !user) {
-      initiateAnonymousSignIn(auth);
+    async function fetchSellers() {
+      try {
+        setSellersLoading(true);
+        const response = await fetch('/api/sellers');
+        const data = await response.json();
+        setSellers(data);
+      } catch (error) {
+        console.error("Failed to fetch sellers", error);
+      } finally {
+        setSellersLoading(false);
+      }
     }
-  }, [isUserLoading, user, auth]);
-  
-  const sellersQuery = useMemoFirebase(() => {
-    if (!firestore || !user?.uid) return null;
-    return query(collection(firestore, "sellers"), where("ownerId", "==", user.uid));
-  }, [firestore, user?.uid]);
+    fetchSellers();
+  }, []);
 
-  const { data: sellers, isLoading: sellersLoading } = useCollection<Seller>(sellersQuery);
 
   return (
     <SidebarProvider>
@@ -49,7 +52,7 @@ export default function ProductsPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Todos os Vendedores</SelectItem>
-                  {sellers?.map((seller: WithId<Seller>) => (
+                  {sellers?.map((seller: Seller) => (
                     <SelectItem key={seller.id} value={seller.id}>{seller.sellerName} ({seller.platform})</SelectItem>
                   ))}
                 </SelectContent>

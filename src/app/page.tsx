@@ -7,12 +7,10 @@ import { DollarSign, Package, TrendingUp, Users } from "lucide-react";
 import dynamic from "next/dynamic";
 import { RevenueChart } from "@/components/dashboard/revenue-chart";
 import { SalesByChannelChart } from "@/components/dashboard/sales-by-channel-chart";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { useCollection, useFirebase, useMemoFirebase, initiateAnonymousSignIn, type WithId } from "@/firebase";
-import { collection, query, where } from "firebase/firestore";
 import type { Seller, Product } from "@/types";
 
 const AppSidebar = dynamic(
@@ -42,38 +40,39 @@ const initialSummary: SummaryData = {
   connectedSellersDesc: "...",
 };
 
-
 export default function DashboardPage() {
   const [seller, setSeller] = useState("all");
   const [period, setPeriod] = useState("30");
   const [summary, setSummary] = useState<SummaryData>(initialSummary);
-  
-  const { firestore, auth, user, isUserLoading } = useFirebase();
 
-  useEffect(() => {
-    if (!isUserLoading && !user) {
-      initiateAnonymousSignIn(auth);
+  const [sellers, setSellers] = useState<Seller[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const fetchData = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const [sellersRes, productsRes] = await Promise.all([
+        fetch('/api/sellers'),
+        fetch('/api/products')
+      ]);
+      const sellersData = await sellersRes.json();
+      const productsData = await productsRes.json();
+      setSellers(sellersData);
+      setProducts(productsData);
+    } catch (error) {
+      console.error("Failed to fetch data:", error);
+    } finally {
+      setIsLoading(false);
     }
-  }, [isUserLoading, user, auth]);
-  
-  const sellersQuery = useMemoFirebase(() => {
-    if (!firestore || !user?.uid) return null;
-    return query(collection(firestore, "sellers"), where("ownerId", "==", user.uid));
-  }, [firestore, user?.uid]);
-
-  const { data: sellers, isLoading: sellersLoading } = useCollection<Seller>(sellersQuery);
-  
-  const productsQuery = useMemoFirebase(() => {
-    if (!firestore || !user?.uid) return null;
-    return query(collection(firestore, "products"), where("ownerId", "==", user.uid));
-  }, [firestore, user?.uid]);
-
-  const { data: products, isLoading: productsLoading } = useCollection<Product>(productsQuery);
-
+  }, []);
 
   useEffect(() => {
-    const isDataLoading = sellersLoading || productsLoading;
-    if (isDataLoading || !products || !sellers) {
+    fetchData();
+  }, [fetchData]);
+
+  useEffect(() => {
+    if (isLoading) {
       setSummary(initialSummary);
       return;
     }
@@ -83,9 +82,12 @@ export default function DashboardPage() {
         : products.filter(p => p.sellerId === seller);
 
     const activeProducts = filteredProducts.filter(p => p.status === 'active');
-    const totalRevenue = activeProducts.reduce((acc, p) => acc + (p.financials?.salePrice || 0), 0);
-    const totalMarginPercent = activeProducts.reduce((acc, p) => acc + (p.computed?.marginPercent || 0), 0);
-    const avgMargin = activeProducts.length > 0 ? totalMarginPercent / activeProducts.length : 0;
+    
+    const totalRevenue = activeProducts.reduce((acc, p) => acc + (p.financials?.salePrice || 0) * (p.inventory?.stockQuantity || 0), 0);
+    
+    const totalMarginSum = activeProducts.reduce((acc, p) => acc + (p.computed?.marginPercent || 0), 0);
+    const avgMargin = activeProducts.length > 0 ? totalMarginSum / activeProducts.length : 0;
+    
     const connectedSellersCount = sellers.length;
 
     const platformNames = sellers.map(s => s.platform === 'shopee' ? 'Shopee' : 'Mercado Livre');
@@ -93,7 +95,7 @@ export default function DashboardPage() {
 
     const newSummary: SummaryData = {
         revenue: new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(totalRevenue),
-        revenueChange: `Valor de ${activeProducts.length} produtos ativos`,
+        revenueChange: `Valor total do estoque ativo`,
         avgMargin: `${(avgMargin * 100).toFixed(1).replace('.',',')}%`,
         avgMarginChange: "Média de margem de lucro",
         activeProducts: activeProducts.length.toString(),
@@ -104,7 +106,7 @@ export default function DashboardPage() {
 
     setSummary(newSummary);
 
-  }, [products, sellers, seller, period, productsLoading, sellersLoading]);
+  }, [products, sellers, seller, period, isLoading]);
 
   return (
     <SidebarProvider>
@@ -117,13 +119,13 @@ export default function DashboardPage() {
             <div className="flex w-full items-center justify-end gap-4 sm:w-auto">
               <div className="flex items-center gap-2">
                 <Label htmlFor="seller-filter" className="text-sm font-medium">Vendedor:</Label>
-                <Select value={seller} onValueChange={setSeller} disabled={sellersLoading}>
+                <Select value={seller} onValueChange={setSeller} disabled={isLoading}>
                   <SelectTrigger id="seller-filter" className="w-[200px]">
                     <SelectValue placeholder="Selecione" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">Geral</SelectItem>
-                    {sellers?.map((s: WithId<Seller>) => (
+                    {sellers?.map((s: Seller) => (
                         <SelectItem key={s.id} value={s.id}>{s.sellerName} ({s.platform})</SelectItem>
                     ))}
                   </SelectContent>
@@ -147,7 +149,7 @@ export default function DashboardPage() {
           <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4">
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Receita Total</CardTitle>
+                <CardTitle className="text-sm font-medium">Receita Potencial</CardTitle>
                 <DollarSign className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
@@ -163,7 +165,7 @@ export default function DashboardPage() {
                 <TrendingUp className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className={cn("text-2xl font-bold", summary.avgMargin.startsWith('+') || parseFloat(summary.avgMargin) > 0 ? 'text-accent' : parseFloat(summary.avgMargin) < 0 ? 'text-destructive' : '')}>
+                <div className={cn("text-2xl font-bold", parseFloat(summary.avgMargin.replace(',', '.')) > 0 ? 'text-green-500' : parseFloat(summary.avgMargin.replace(',', '.')) < 0 ? 'text-red-500' : '')}>
                   {summary.avgMargin}
                 </div>
                 <p className="text-xs text-muted-foreground">

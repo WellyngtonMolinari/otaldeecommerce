@@ -71,8 +71,8 @@ export function AppSidebar() {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild tooltip={{ children: "Configurações" }}>
-              <Link href="#">
+            <SidebarMenuButton asChild isActive={pathname.startsWith("/settings")} tooltip={{ children: "Configurações" }}>
+              <Link href="/settings">
                 <Settings />
                 <span>Configurações</span>
               </Link>

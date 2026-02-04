@@ -4,7 +4,6 @@ import * as React from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { doc, serverTimestamp, type Firestore } from 'firebase/firestore';
 import Image from 'next/image';
 
 import { Button } from '@/components/ui/button';
@@ -29,13 +28,12 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import type { Product } from '@/types';
 import { Separator } from '../ui/separator';
-import { updateDocumentNonBlocking } from '@/firebase';
 
 interface EditProductDialogProps {
   product: Product;
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
-  firestore: Firestore;
+  onProductUpdate: (productId: string, updates: Partial<Product>) => void;
 }
 
 const formSchema = z.object({
@@ -54,7 +52,7 @@ const formSchema = z.object({
   imageUrl: z.string().url('URL da imagem inválida.').optional(),
 });
 
-export function EditProductDialog({ product, isOpen, onOpenChange, firestore }: EditProductDialogProps) {
+export function EditProductDialog({ product, isOpen, onOpenChange, onProductUpdate }: EditProductDialogProps) {
   const { toast } = useToast();
   
   const form = useForm<z.infer<typeof formSchema>>({
@@ -97,26 +95,16 @@ export function EditProductDialog({ product, isOpen, onOpenChange, firestore }: 
   }, [product, form]);
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    const productRef = doc(firestore, 'products', product.id);
     
-    const { salePrice, costPrice, platformFeePercent, platformFeeFixed, shippingCostSeller } = values.financials;
-    const platformFee = salePrice * platformFeePercent + platformFeeFixed;
-    const totalCosts = costPrice + platformFee + shippingCostSeller;
-    const marginValue = salePrice - totalCosts;
-    const marginPercent = salePrice > 0 ? marginValue / salePrice : 0;
-
-    const updatePayload = {
+    const updatePayload: Partial<Product> = {
       title: values.title,
       description: values.description,
       imageUrl: values.imageUrl,
       inventory: values.inventory,
       financials: values.financials,
-      "computed.marginValue": marginValue,
-      "computed.marginPercent": marginPercent,
-      "computed.lastUpdated": serverTimestamp(),
     };
     
-    updateDocumentNonBlocking(productRef, updatePayload);
+    onProductUpdate(product.id, updatePayload);
 
     toast({
       title: 'Produto atualizado!',
@@ -131,7 +119,7 @@ export function EditProductDialog({ product, isOpen, onOpenChange, firestore }: 
         <DialogHeader>
           <DialogTitle>Editar Produto</DialogTitle>
           <DialogDescription>
-            Faça alterações nas configurações avançadas do seu produto. As alterações serão refletidas no marketplace.
+            Faça alterações nas configurações avançadas do seu produto. As alterações serão refletidas na próxima sincronização.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>

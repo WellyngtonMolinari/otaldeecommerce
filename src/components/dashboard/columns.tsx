@@ -3,7 +3,6 @@
 import * as React from "react";
 import type { ColumnDef, Table as TanstackTable } from "@tanstack/react-table";
 import type { Product } from "@/types";
-import { doc, serverTimestamp, type Firestore } from "firebase/firestore";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -17,7 +16,6 @@ import {
   DropdownMenuTrigger,
   DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu";
-import { updateDocumentNonBlocking } from "@/firebase";
 
 // Helper for currency formatting
 const formatCurrency = (value: number) =>
@@ -42,7 +40,8 @@ const EditableCell = ({
   const [value, setValue] = React.useState(initialValue);
   const [isEditing, setIsEditing] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
-  const { firestore } = table.options.meta as any;
+  
+  const { updateProduct } = table.options.meta as any;
 
   const onBlur = () => {
     setIsEditing(false);
@@ -52,39 +51,16 @@ const EditableCell = ({
       setValue(initialValue);
       return;
     }
-
-    const product = row.original as Product;
-    const productRef = doc(firestore as Firestore, "products", product.id);
     
-    const updatedFinancials = { ...product.financials };
-    let fieldToUpdate: string | null = null;
-
-    if (column.id === 'financials.salePrice') {
-      updatedFinancials.salePrice = numericValue;
-      fieldToUpdate = 'financials.salePrice';
-    } else if (column.id === 'financials.costPrice') {
-      updatedFinancials.costPrice = numericValue;
-      fieldToUpdate = 'financials.costPrice';
-    }
-
-    if (!fieldToUpdate) return;
-
-    // Recalculate margins
-    const { salePrice, costPrice, platformFeePercent, platformFeeFixed, shippingCostSeller } = updatedFinancials;
-    const platformFee = salePrice * (platformFeePercent || 0) + (platformFeeFixed || 0);
-    const totalCosts = (costPrice || 0) + platformFee + (shippingCostSeller || 0);
-    const marginValue = salePrice - totalCosts;
-    const marginPercent = salePrice > 0 ? marginValue / salePrice : 0;
+    // Optimistically update the UI while the backend is processing
+    const fieldToUpdate = column.id;
     
-    const updatePayload = {
-        'financials.salePrice': updatedFinancials.salePrice,
-        'financials.costPrice': updatedFinancials.costPrice,
-        'computed.marginValue': marginValue,
-        'computed.marginPercent': marginPercent,
-        'computed.lastUpdated': serverTimestamp(),
-    };
-
-    updateDocumentNonBlocking(productRef, updatePayload);
+    updateProduct(row.original.id, { 
+        financials: { 
+            ...row.original.financials, 
+            [fieldToUpdate.split('.')[1]]: numericValue 
+        } 
+    });
   };
 
 
@@ -169,12 +145,12 @@ export const columns: ColumnDef<Product>[] = [
     accessorKey: "computed.marginValue",
     header: "Margem (Valor)",
     cell: ({ row }) => {
-      const value = row.original.computed.marginValue;
+      const value = row.original.computed?.marginValue ?? 0;
       return (
         <span
           className={cn(
             "font-medium",
-            value > 0 ? "text-accent" : value < 0 ? "text-destructive" : ""
+            value > 0 ? "text-green-500" : value < 0 ? "text-red-500" : ""
           )}
         >
           {formatCurrency(value)}
@@ -186,12 +162,12 @@ export const columns: ColumnDef<Product>[] = [
     accessorKey: "computed.marginPercent",
     header: "Margem (%)",
     cell: ({ row }) => {
-      const value = row.original.computed.marginPercent;
+      const value = row.original.computed?.marginPercent ?? 0;
       return (
         <span
           className={cn(
             "font-medium",
-            value > 0 ? "text-accent" : value < 0 ? "text-destructive" : ""
+            value > 0 ? "text-green-500" : value < 0 ? "text-red-500" : ""
           )}
         >
           {(value * 100).toFixed(2)}%

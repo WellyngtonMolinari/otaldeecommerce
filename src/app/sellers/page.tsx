@@ -6,11 +6,8 @@ import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/componen
 import { Button } from "@/components/ui/button";
 import { PlusCircle, Store, RefreshCw } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useCollection, useFirebase, useMemoFirebase, WithId, initiateAnonymousSignIn } from "@/firebase";
-import { collection, query, where, writeBatch, doc, serverTimestamp } from "firebase/firestore";
-import type { Seller, Product } from "@/types";
+import type { Seller } from "@/types";
 import { useState, useEffect } from "react";
-import { syncProducts } from "@/ai/flows/sync-products";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useRouter } from "next/navigation";
@@ -22,91 +19,64 @@ const AppSidebar = dynamic(
 
 export default function SellersPage() {
   const router = useRouter();
-  const { firestore, auth, user, isUserLoading } = useFirebase();
   const { toast } = useToast();
   const [syncingSellerId, setSyncingSellerId] = useState<string | null>(null);
+  const [sellers, setSellers] = useState<Seller[]>([]);
+  const [sellersLoading, setSellersLoading] = useState(true);
 
   useEffect(() => {
-    if (!isUserLoading && !user) {
-      initiateAnonymousSignIn(auth);
-    }
-  }, [isUserLoading, user, auth]);
+    const fetchSellers = async () => {
+      try {
+        setSellersLoading(true);
+        const response = await fetch('/api/sellers');
+        if (!response.ok) {
+          throw new Error('Failed to fetch sellers');
+        }
+        const data = await response.json();
+        setSellers(data);
+      } catch (error) {
+        console.error(error);
+        toast({
+          variant: 'destructive',
+          title: 'Erro ao buscar vendedores',
+          description: 'Não foi possível carregar a lista de vendedores.',
+        });
+      } finally {
+        setSellersLoading(false);
+      }
+    };
+    fetchSellers();
+  }, [toast]);
 
-  const sellersQuery = useMemoFirebase(() => {
-    if (!firestore || !user?.uid) return null;
-    return query(collection(firestore, "sellers"), where("ownerId", "==", user.uid));
-  }, [firestore, user?.uid]);
-
-  const { data: sellers, isLoading: sellersLoading } = useCollection<Seller>(sellersQuery);
-  
-  const handleSyncProducts = async (seller: WithId<Seller>) => {
-    if (!firestore || !user) return;
+  const handleSyncProducts = async (seller: Seller) => {
     setSyncingSellerId(seller.id);
     try {
-        const generatedProducts = await syncProducts({ platform: seller.platform, sellerName: seller.sellerName });
-
-        if (!generatedProducts || generatedProducts.length === 0) {
-            toast({ title: 'Nenhum produto encontrado', description: 'A simulação não retornou produtos para este vendedor.' });
-            return;
+        const response = await fetch('/api/sync-products', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sellerId: seller.id }),
+        });
+        
+        if (!response.ok) {
+            throw new Error('Sync failed');
         }
 
-        const batch = writeBatch(firestore);
-        
-        generatedProducts.forEach((p) => {
-            const productRef = doc(collection(firestore, "products"));
-            
-            const costPrice = p.salePrice * (Math.random() * (0.6 - 0.4) + 0.4); // Cost is 40-60% of sale price
-            const platformFeePercent = seller.platform === 'shopee' ? 0.18 : 0.20;
-            const platformFeeFixed = seller.platform === 'shopee' ? 3 : 5;
-            const shippingCostSeller = p.salePrice * 0.05; // Mock 5% shipping cost
-
-            const platformFee = p.salePrice * platformFeePercent + platformFeeFixed;
-            const totalCosts = costPrice + platformFee + shippingCostSeller;
-            const marginValue = p.salePrice - totalCosts;
-            const marginPercent = p.salePrice > 0 ? marginValue / p.salePrice : 0;
-            
-            const newProduct: Omit<Product, 'id'> = {
-                ownerId: user.uid,
-                sellerId: seller.id,
-                externalId: p.externalId,
-                title: p.title,
-                imageUrl: p.imageUrl,
-                status: 'active',
-                inventory: {
-                    stockQuantity: p.stockQuantity,
-                },
-                financials: {
-                    salePrice: p.salePrice,
-                    costPrice: costPrice,
-                    platformFeeFixed: platformFeeFixed,
-                    platformFeePercent: platformFeePercent,
-                    shippingCostSeller: shippingCostSeller,
-                },
-                computed: {
-                    marginValue,
-                    marginPercent,
-                    lastUpdated: serverTimestamp(),
-                }
-            };
-            batch.set(productRef, newProduct);
-        });
-
-        await batch.commit();
+        const result = await response.json();
 
         toast({
             title: 'Sincronização Completa!',
-            description: `${generatedProducts.length} produtos foram sincronizados para ${seller.sellerName}.`,
+            description: `${result.updatedCount} produtos foram atualizados para ${seller.sellerName}.`,
         });
 
     } catch (error) {
         console.error("Failed to sync products:", error);
-        toast({ variant: 'destructive', title: 'Erro de Sincronização', description: 'Não foi possível buscar os produtos. Tente novamente.' });
+        toast({ variant: 'destructive', title: 'Erro de Sincronização', description: 'Não foi possível atualizar os produtos. Tente novamente.' });
     } finally {
         setSyncingSellerId(null);
     }
   };
 
-  const isLoading = sellersLoading || isUserLoading;
+  const isLoading = sellersLoading;
 
   return (
     <SidebarProvider>
@@ -150,10 +120,10 @@ export default function SellersPage() {
                 <CardTitle>Adicionar Nova Conexão</CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
-                <Button onClick={() => router.push('/sellers/connect?platform=shopee')} disabled={isUserLoading || !!syncingSellerId}>
+                <Button onClick={() => router.push('/sellers/connect?platform=shopee')} disabled={isLoading || !!syncingSellerId}>
                   <PlusCircle className="mr-2 h-4 w-4" /> Conectar Shopee
                 </Button>
-                <Button onClick={() => router.push('/sellers/connect?platform=mercadolivre')} disabled={isUserLoading || !!syncingSellerId}>
+                <Button onClick={() => router.push('/sellers/connect?platform=mercadolivre')} disabled={isLoading || !!syncingSellerId}>
                   <PlusCircle className="mr-2 h-4 w-4" /> Conectar Mercado Livre
                 </Button>
               </CardContent>
