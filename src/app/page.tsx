@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { useCollection, useFirebase, useMemoFirebase, initiateAnonymousSignIn, type WithId } from "@/firebase";
 import { collection, query, where } from "firebase/firestore";
-import type { Seller } from "@/types";
+import type { Seller, Product } from "@/types";
 
 const AppSidebar = dynamic(
   () => import("@/components/dashboard/app-sidebar").then((mod) => mod.AppSidebar),
@@ -31,19 +31,22 @@ type SummaryData = {
   connectedSellersDesc: string;
 };
 
-const MOCK_SUMMARY_DATA: Record<string, Record<string, SummaryData>> = {
-  "all": {
-    "7": { revenue: "R$7.123,45", revenueChange: "+5.2% vs prev. 7d", avgMargin: "+25,1%", avgMarginChange: "+2.1%", activeProducts: "1.254", activeProductsDesc: "Em 2 lojas", connectedSellers: "2", connectedSellersDesc: "Shopee, Mercado Livre" },
-    "30": { revenue: "R$45.231,89", revenueChange: "+20,1% vs último mês", avgMargin: "+23,5%", avgMarginChange: "+18,1%", activeProducts: "1.254", activeProductsDesc: "Em 2 lojas", connectedSellers: "2", connectedSellersDesc: "Shopee, Mercado Livre" },
-    "180": { revenue: "R$250.789,12", revenueChange: "+15.8% vs 6m anteriores", avgMargin: "+22,8%", avgMarginChange: "+12.3%", activeProducts: "1.254", activeProductsDesc: "Em 2 lojas", connectedSellers: "2", connectedSellersDesc: "Shopee, Mercado Livre" },
-  },
+const initialSummary: SummaryData = {
+  revenue: "R$0,00",
+  revenueChange: "Calculando...",
+  avgMargin: "0,0%",
+  avgMarginChange: "Calculando...",
+  activeProducts: "0",
+  activeProductsDesc: "...",
+  connectedSellers: "0",
+  connectedSellersDesc: "...",
 };
 
 
 export default function DashboardPage() {
   const [seller, setSeller] = useState("all");
   const [period, setPeriod] = useState("30");
-  const [summary, setSummary] = useState(MOCK_SUMMARY_DATA.all["30"]);
+  const [summary, setSummary] = useState<SummaryData>(initialSummary);
   
   const { firestore, auth, user, isUserLoading } = useFirebase();
 
@@ -59,11 +62,49 @@ export default function DashboardPage() {
   }, [firestore, user?.uid]);
 
   const { data: sellers, isLoading: sellersLoading } = useCollection<Seller>(sellersQuery);
+  
+  const productsQuery = useMemoFirebase(() => {
+    if (!firestore || !user?.uid) return null;
+    return query(collection(firestore, "products"), where("ownerId", "==", user.uid));
+  }, [firestore, user?.uid]);
+
+  const { data: products, isLoading: productsLoading } = useCollection<Product>(productsQuery);
+
 
   useEffect(() => {
-    // This logic is simplified to show 'all' data as calculating dynamic summaries is complex for now.
-    setSummary(MOCK_SUMMARY_DATA.all[period] ?? MOCK_SUMMARY_DATA.all["30"]);
-  }, [period]);
+    const isDataLoading = sellersLoading || productsLoading;
+    if (isDataLoading || !products || !sellers) {
+      setSummary(initialSummary);
+      return;
+    }
+    
+    const filteredProducts = seller === 'all'
+        ? products
+        : products.filter(p => p.sellerId === seller);
+
+    const activeProducts = filteredProducts.filter(p => p.status === 'active');
+    const totalRevenue = activeProducts.reduce((acc, p) => acc + (p.financials?.salePrice || 0), 0);
+    const totalMarginPercent = activeProducts.reduce((acc, p) => acc + (p.computed?.marginPercent || 0), 0);
+    const avgMargin = activeProducts.length > 0 ? totalMarginPercent / activeProducts.length : 0;
+    const connectedSellersCount = sellers.length;
+
+    const platformNames = sellers.map(s => s.platform === 'shopee' ? 'Shopee' : 'Mercado Livre');
+    const uniquePlatforms = [...new Set(platformNames)];
+
+    const newSummary: SummaryData = {
+        revenue: new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(totalRevenue),
+        revenueChange: `Valor de ${activeProducts.length} produtos ativos`,
+        avgMargin: `${(avgMargin * 100).toFixed(1).replace('.',',')}%`,
+        avgMarginChange: "Média de margem de lucro",
+        activeProducts: activeProducts.length.toString(),
+        activeProductsDesc: seller === 'all' ? `Em ${connectedSellersCount} lojas` : `Nesta loja`,
+        connectedSellers: connectedSellersCount.toString(),
+        connectedSellersDesc: uniquePlatforms.join(', ') || "Nenhuma",
+    };
+
+    setSummary(newSummary);
+
+  }, [products, sellers, seller, period, productsLoading, sellersLoading]);
 
   return (
     <SidebarProvider>
@@ -111,7 +152,7 @@ export default function DashboardPage() {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">{summary.revenue}</div>
-                <p className={cn("text-xs", summary.revenueChange.startsWith('+') ? 'text-accent' : summary.revenueChange.startsWith('-') ? 'text-destructive' : 'text-muted-foreground')}>
+                <p className="text-xs text-muted-foreground">
                   {summary.revenueChange}
                 </p>
               </CardContent>
@@ -122,10 +163,10 @@ export default function DashboardPage() {
                 <TrendingUp className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className={cn("text-2xl font-bold", summary.avgMargin.startsWith('+') ? 'text-accent' : 'text-destructive')}>
+                <div className={cn("text-2xl font-bold", summary.avgMargin.startsWith('+') || parseFloat(summary.avgMargin) > 0 ? 'text-accent' : parseFloat(summary.avgMargin) < 0 ? 'text-destructive' : '')}>
                   {summary.avgMargin}
                 </div>
-                <p className={cn("text-xs", summary.avgMarginChange.startsWith('+') ? 'text-accent' : summary.avgMarginChange.startsWith('-') ? 'text-destructive' : 'text-muted-foreground')}>
+                <p className="text-xs text-muted-foreground">
                   {summary.avgMarginChange}
                 </p>
               </CardContent>
