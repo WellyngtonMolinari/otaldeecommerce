@@ -34,7 +34,7 @@ let products: Product[] = [
     { id: 'prod-7', ownerId: 'user-1', sellerId: 'seller-2', externalId: 'MLB002', title: 'Monitor Ultrawide 29 polegadas', imageUrl: 'https://picsum.photos/seed/7/200/200', status: 'active', inventory: { stockQuantity: 15 }, financials: { salePrice: 1400.00, costPrice: 800.00, platformFeeFixed: 5.00, platformFeePercent: 0.20, shippingCostSeller: 70.00, adsSpend: 1500, adsRevenue: 12000 }, computed: { marginValue: 0, marginPercent: 0, lastUpdated: 0 } },
     { id: 'prod-8', ownerId: 'user-1', sellerId: 'seller-2', externalId: 'MLB003', title: 'Kit de Ferramentas 110 peças', imageUrl: 'https://picsum.photos/seed/8/200/200', status: 'active', inventory: { stockQuantity: 80 }, financials: { salePrice: 180.00, costPrice: 75.00, platformFeeFixed: 5.00, platformFeePercent: 0.20, shippingCostSeller: 15.00, adsSpend: 150, adsRevenue: 1200 }, computed: { marginValue: 0, marginPercent: 0, lastUpdated: 0 } },
     { id: 'prod-9', ownerId: 'user-1', sellerId: 'seller-2', externalId: 'MLB004', title: 'Fritadeira Elétrica sem Óleo 5L', imageUrl: 'https://picsum.photos/seed/9/200/200', status: 'active', inventory: { stockQuantity: 45 }, financials: { salePrice: 400.00, costPrice: 220.00, platformFeeFixed: 5.00, platformFeePercent: 0.20, shippingCostSeller: 30.00, adsSpend: 400, adsRevenue: 4500 }, computed: { marginValue: 0, marginPercent: 0, lastUpdated: 0 } },
-    { id: 'prod-10', ownerId: 'user-1', sellerId: 'seller-2', externalId: 'MLB005', title: 'Webcam Full HD 1080p', imageUrl: 'https://picsum.photos/seed/10/200/200', status: 'inactive', inventory: { stockQuantity: 0 }, financials: { salePrice: 220.00, costPrice: 100.00, platformFeeFixed: 5.00, platformFeePercent: 0.20, shippingCostSeller: 18.00, adsSpend: 200, adsRevenue: 1800 }, computed: { marginValue: 0, marginPercent: 0, lastUpdated: 0 } },
+    { id: 'prod-10', ownerId: 'user-1', sellerId: 'seller-2', externalId: 'MLB005', title: 'Webcam Full HD 108p', imageUrl: 'https://picsum.photos/seed/10/200/200', status: 'inactive', inventory: { stockQuantity: 0 }, financials: { salePrice: 220.00, costPrice: 100.00, platformFeeFixed: 5.00, platformFeePercent: 0.20, shippingCostSeller: 18.00, adsSpend: 200, adsRevenue: 1800 }, computed: { marginValue: 0, marginPercent: 0, lastUpdated: 0 } },
 ];
 
 const calculateComputedValues = (product: Product) => {
@@ -112,5 +112,19 @@ export const db = {
         };
         sellers.push(newSeller);
         return newSeller;
+    },
+    deleteSeller: async (sellerId: string) => {
+        await new Promise(resolve => setTimeout(resolve, 500));
+        const sellerIndex = sellers.findIndex(s => s.id === sellerId);
+        if (sellerIndex === -1) {
+            throw new Error("Seller not found");
+        }
+        
+        const [deletedSeller] = sellers.splice(sellerIndex, 1);
+        
+        // Also delete all products associated with this seller
+        products = products.filter(p => p.sellerId !== sellerId);
+
+        return deletedSeller;
     }
 };

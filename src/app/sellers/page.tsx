@@ -4,13 +4,24 @@ import { AppHeader } from "@/components/dashboard/app-header";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, Store, RefreshCw } from "lucide-react";
+import { PlusCircle, Store, RefreshCw, Trash2 } from "lucide-react";
 import dynamic from "next/dynamic";
 import type { Seller } from "@/types";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useRouter } from "next/navigation";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 const AppSidebar = dynamic(
   () => import("@/components/dashboard/app-sidebar").then((mod) => mod.AppSidebar),
@@ -76,6 +87,32 @@ export default function SellersPage() {
     }
   };
 
+  const handleDeleteSeller = async (sellerId: string) => {
+    try {
+      const response = await fetch(`/api/sellers/${sellerId}`, {
+        method: 'DELETE',
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to delete seller');
+      }
+
+      setSellers((prevSellers) => prevSellers.filter(s => s.id !== sellerId));
+      toast({
+        title: 'Vendedor Excluído',
+        description: 'O vendedor e todos os seus produtos foram removidos.',
+      });
+    } catch (error) {
+      console.error(error);
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao excluir vendedor',
+        description: 'Não foi possível remover o vendedor. Tente novamente.',
+      });
+    }
+  };
+
+
   const isLoading = sellersLoading;
 
   return (
@@ -101,7 +138,7 @@ export default function SellersPage() {
                             <div className="text-xl font-bold">{seller.sellerName}</div>
                             <p className="text-xs text-muted-foreground">ID: {seller.id}</p>
                         </CardContent>
-                        <CardFooter>
+                        <CardFooter className="flex justify-between">
                             <Button variant="outline" size="sm" onClick={() => handleSyncProducts(seller)} disabled={syncingSellerId === seller.id}>
                                 {syncingSellerId === seller.id ? (
                                     <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
@@ -110,6 +147,28 @@ export default function SellersPage() {
                                 )}
                                 {syncingSellerId === seller.id ? 'Sincronizando...' : 'Sincronizar Produtos'}
                             </Button>
+                             <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button variant="destructive" size="sm">
+                                    <Trash2 className="mr-2 h-4 w-4" />
+                                    Excluir
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>Você tem certeza?</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    Essa ação não pode ser desfeita. Isso irá excluir permanentemente o vendedor "{seller.sellerName}" e remover todos os seus produtos associados do banco de dados.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                  <AlertDialogAction onClick={() => handleDeleteSeller(seller.id)}>
+                                    Sim, Excluir
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
                         </CardFooter>
                     </Card>
                 ))
