@@ -15,59 +15,58 @@ import {
 } from "@/components/ui/chart"
 import { useEffect, useState } from "react"
 import { subDays, format } from "date-fns";
-import { ptBR } from "date-fns/locale";
 
 const chartConfig = {
   revenue: {
-    label: "Receita",
+    label: "Vendas",
     color: "hsl(var(--primary))",
   },
 }
 
-interface RevenueChartProps {
-  sellerId: string;
+interface SalesTrendChartProps {
   period: string;
 }
 
-const generateData = (period: string, sellerId: string) => {
+const generateData = (period: string) => {
   const days = parseInt(period, 10);
-  const baseRevenue = sellerId === 'all' ? 1500 : sellerId === 'mock_seller_1' ? 800 : 700;
+  const baseRevenue = 12500;
   
-  if (days <= 30) { // Daily data for 7 or 30 days
+  if (days <= 30) {
     return Array.from({ length: days }, (_, i) => {
       const date = subDays(new Date(), days - 1 - i);
+      const fluctuation = (Math.random() - 0.4) * 4000;
       return {
         date: format(date, "dd/MM"),
-        revenue: baseRevenue * (days / 1.5) + Math.floor(Math.random() * (baseRevenue / 2)) - (baseRevenue / 4),
+        revenue: baseRevenue + fluctuation,
       };
     });
-  } else { // Monthly data for 6 months (180 days)
+  } else { 
       const months = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"].slice(new Date().getMonth() - 5);
       return months.map(month => ({
         date: month,
-        revenue: baseRevenue * 20 + Math.floor(Math.random() * 5000) - 2500
+        revenue: baseRevenue * 25 + (Math.random() - 0.5) * 80000
       }))
   }
 };
 
 
-export function RevenueChart({ sellerId, period }: RevenueChartProps) {
-  const [data, setData] = useState(() => generateData(period, sellerId));
+export function SalesTrendChart({ period }: SalesTrendChartProps) {
+  const [data, setData] = useState(() => generateData(period));
 
   useEffect(() => {
-    setData(generateData(period, sellerId));
-  }, [sellerId, period]);
+    setData(generateData(period));
+  }, [period]);
 
   const periodDescription = {
-    "7": "Receita dos últimos 7 dias",
-    "30": "Receita dos últimos 30 dias",
-    "180": "Receita dos últimos 6 meses",
-  }[period] || "Receita do período";
+    "7": "Tendência dos últimos 7 dias",
+    "30": "Tendência dos últimos 30 dias",
+    "180": "Tendência dos últimos 6 meses",
+  }[period] || "Tendência de vendas";
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Visão Geral da Receita</CardTitle>
+        <CardTitle>Tendência de Vendas</CardTitle>
         <CardDescription>{periodDescription}</CardDescription>
       </CardHeader>
       <CardContent>
@@ -79,7 +78,7 @@ export function RevenueChart({ sellerId, period }: RevenueChartProps) {
               <CartesianGrid strokeDasharray="3 3" vertical={false} />
               <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} />
               <YAxis
-                tickFormatter={(value) => `R$${value / 1000}k`}
+                tickFormatter={(value) => `R$${Math.round(value / 1000)}k`}
                 tickLine={false}
                 axisLine={false}
                 tickMargin={8}

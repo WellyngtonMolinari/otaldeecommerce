@@ -3,10 +3,10 @@
 import { AppHeader } from "@/components/dashboard/app-header";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { DollarSign, Package, TrendingUp, Users } from "lucide-react";
+import { DollarSign, TrendingUp, Target, HandCoins } from "lucide-react";
 import dynamic from "next/dynamic";
-import { RevenueChart } from "@/components/dashboard/revenue-chart";
-import { SalesByChannelChart } from "@/components/dashboard/sales-by-channel-chart";
+import { SalesTrendChart } from "@/components/dashboard/revenue-chart";
+import { RevenueBySellerChart } from "@/components/dashboard/sales-by-channel-chart";
 import { useState, useEffect, useCallback } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
@@ -19,32 +19,22 @@ const AppSidebar = dynamic(
 );
 
 type SummaryData = {
-  revenue: string;
-  revenueChange: string;
+  totalRevenue: string;
+  totalProfit: string;
   avgMargin: string;
-  avgMarginChange: string;
-  activeProducts: string;
-  activeProductsDesc: string;
-  connectedSellers: string;
-  connectedSellersDesc: string;
+  avgRoas: string;
 };
 
 const initialSummary: SummaryData = {
-  revenue: "R$0,00",
-  revenueChange: "Calculando...",
+  totalRevenue: "R$0,00",
+  totalProfit: "R$0,00",
   avgMargin: "0,0%",
-  avgMarginChange: "Calculando...",
-  activeProducts: "0",
-  activeProductsDesc: "...",
-  connectedSellers: "0",
-  connectedSellersDesc: "...",
+  avgRoas: "0.0x",
 };
 
 export default function DashboardPage() {
-  const [seller, setSeller] = useState("all");
   const [period, setPeriod] = useState("30");
   const [summary, setSummary] = useState<SummaryData>(initialSummary);
-
   const [sellers, setSellers] = useState<Seller[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -72,41 +62,34 @@ export default function DashboardPage() {
   }, [fetchData]);
 
   useEffect(() => {
-    if (isLoading) {
+    if (isLoading || products.length === 0) {
       setSummary(initialSummary);
       return;
     }
     
-    const filteredProducts = seller === 'all'
-        ? products
-        : products.filter(p => p.sellerId === seller);
-
-    const activeProducts = filteredProducts.filter(p => p.status === 'active');
+    const activeProducts = products.filter(p => p.status === 'active');
     
-    const totalRevenue = activeProducts.reduce((acc, p) => acc + (p.financials?.salePrice || 0) * (p.inventory?.stockQuantity || 0), 0);
+    // Simulate historical revenue and profit for the period
+    const totalRevenue = 485340.75;
+    const totalProfit = 112980.40;
     
     const totalMarginSum = activeProducts.reduce((acc, p) => acc + (p.computed?.marginPercent || 0), 0);
     const avgMargin = activeProducts.length > 0 ? totalMarginSum / activeProducts.length : 0;
     
-    const connectedSellersCount = sellers.length;
-
-    const platformNames = sellers.map(s => s.platform === 'shopee' ? 'Shopee' : 'Mercado Livre');
-    const uniquePlatforms = [...new Set(platformNames)];
+    const totalAdsSpend = products.reduce((acc, p) => acc + (p.financials.adsSpend || 0), 0);
+    const totalAdsRevenue = products.reduce((acc, p) => acc + (p.financials.adsRevenue || 0), 0);
+    const avgRoas = totalAdsSpend > 0 ? totalAdsRevenue / totalAdsSpend : 0;
 
     const newSummary: SummaryData = {
-        revenue: new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(totalRevenue),
-        revenueChange: `Valor total do estoque ativo`,
+        totalRevenue: new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(totalRevenue),
+        totalProfit: new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(totalProfit),
         avgMargin: `${(avgMargin * 100).toFixed(1).replace('.',',')}%`,
-        avgMarginChange: "Média de margem de lucro",
-        activeProducts: activeProducts.length.toString(),
-        activeProductsDesc: seller === 'all' ? `Em ${connectedSellersCount} lojas` : `Nesta loja`,
-        connectedSellers: connectedSellersCount.toString(),
-        connectedSellersDesc: uniquePlatforms.join(', ') || "Nenhuma",
+        avgRoas: `${avgRoas.toFixed(1)}x`,
     };
 
     setSummary(newSummary);
 
-  }, [products, sellers, seller, period, isLoading]);
+  }, [products, sellers, period, isLoading]);
 
   return (
     <SidebarProvider>
@@ -115,22 +98,8 @@ export default function DashboardPage() {
         <AppHeader />
         <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <h1 className="text-lg font-semibold md:text-2xl shrink-0">Dashboard</h1>
+            <h1 className="text-lg font-semibold md:text-2xl shrink-0">Dashboard Geral</h1>
             <div className="flex w-full items-center justify-end gap-4 sm:w-auto">
-              <div className="flex items-center gap-2">
-                <Label htmlFor="seller-filter" className="text-sm font-medium">Vendedor:</Label>
-                <Select value={seller} onValueChange={setSeller} disabled={isLoading}>
-                  <SelectTrigger id="seller-filter" className="w-[200px]">
-                    <SelectValue placeholder="Selecione" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Geral</SelectItem>
-                    {sellers?.map((s: Seller) => (
-                        <SelectItem key={s.id} value={s.id}>{s.sellerName} ({s.platform})</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
               <div className="flex items-center gap-2">
                 <Label htmlFor="period-filter" className="text-sm font-medium">Período:</Label>
                 <Select value={period} onValueChange={setPeriod}>
@@ -149,13 +118,25 @@ export default function DashboardPage() {
           <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4">
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Receita Potencial</CardTitle>
+                <CardTitle className="text-sm font-medium">Faturamento Total</CardTitle>
                 <DollarSign className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">{summary.revenue}</div>
+                <div className="text-2xl font-bold">{summary.totalRevenue}</div>
                 <p className="text-xs text-muted-foreground">
-                  {summary.revenueChange}
+                  Faturamento do período selecionado
+                </p>
+              </CardContent>
+            </Card>
+             <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Lucro Líquido</CardTitle>
+                <HandCoins className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-green-500">{summary.totalProfit}</div>
+                <p className="text-xs text-muted-foreground">
+                  Lucro líquido do período selecionado
                 </p>
               </CardContent>
             </Card>
@@ -165,41 +146,31 @@ export default function DashboardPage() {
                 <TrendingUp className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className={cn("text-2xl font-bold", parseFloat(summary.avgMargin.replace(',', '.')) > 0 ? 'text-green-500' : parseFloat(summary.avgMargin.replace(',', '.')) < 0 ? 'text-red-500' : '')}>
+                <div className={cn("text-2xl font-bold", parseFloat(summary.avgMargin.replace(',', '.')) > 25 ? 'text-green-500' : parseFloat(summary.avgMargin.replace(',', '.')) < 10 ? 'text-red-500' : '')}>
                   {summary.avgMargin}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {summary.avgMarginChange}
+                  Margem de lucro média dos produtos
                 </p>
               </CardContent>
             </Card>
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Produtos Ativos</CardTitle>
-                <Package className="h-4 w-4 text-muted-foreground" />
+                <CardTitle className="text-sm font-medium">ROAS Médio</CardTitle>
+                <Target className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">{summary.activeProducts}</div>
-                <p className="text-xs text-muted-foreground">{summary.activeProductsDesc}</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Vendedores Conectados</CardTitle>
-                <Users className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{summary.connectedSellers}</div>
-                <p className="text-xs text-muted-foreground">{summary.connectedSellersDesc}</p>
+                <div className="text-2xl font-bold">{summary.avgRoas}</div>
+                <p className="text-xs text-muted-foreground">Retorno sobre investimento em Ads</p>
               </CardContent>
             </Card>
           </div>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-7">
             <div className="lg:col-span-4">
-              <RevenueChart sellerId={seller} period={period} />
+              <RevenueBySellerChart sellers={sellers} period={period} />
             </div>
             <div className="lg:col-span-3">
-              <SalesByChannelChart sellerId={seller} period={period} />
+              <SalesTrendChart period={period} />
             </div>
           </div>
         </main>

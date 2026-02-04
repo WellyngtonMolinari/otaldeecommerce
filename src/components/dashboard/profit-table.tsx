@@ -5,6 +5,8 @@ import {
   getCoreRowModel,
   useReactTable,
   flexRender,
+  getSortedRowModel,
+  type SortingState,
 } from "@tanstack/react-table";
 
 import {
@@ -28,6 +30,9 @@ export function ProfitTable({ sellerId }: { sellerId?: string }) {
   const [updatedRowIds, setUpdatedRowIds] = React.useState<Set<string>>(new Set());
   const [editingProduct, setEditingProduct] = React.useState<Product | null>(null);
   const { toast } = useToast();
+  const [sorting, setSorting] = React.useState<SortingState>([
+    { id: 'computed_marginValue', desc: false }
+  ]);
   
   React.useEffect(() => {
     const fetchProducts = async () => {
@@ -53,7 +58,6 @@ export function ProfitTable({ sellerId }: { sellerId?: string }) {
   }, [sellerId, toast]);
 
   const handleProductUpdate = React.useCallback(async (productId: string, updates: Partial<Product>) => {
-    // Optimistic update
     const previousProducts = [...products];
     const updatedProductIndex = products.findIndex(p => p.id === productId);
     if (updatedProductIndex === -1) return;
@@ -61,14 +65,12 @@ export function ProfitTable({ sellerId }: { sellerId?: string }) {
     const newProducts = [...products];
     const originalProduct = newProducts[updatedProductIndex];
     
-    // Deep merge financials
     const newFinancials = { ...originalProduct.financials, ...updates.financials };
     const updatedProductData = { ...originalProduct, ...updates, financials: newFinancials };
     
     newProducts[updatedProductIndex] = updatedProductData;
     setProducts(newProducts);
     
-    // Highlight the row
     setUpdatedRowIds(current => new Set([...Array.from(current), productId]));
     setTimeout(() => {
       setUpdatedRowIds(current => {
@@ -78,7 +80,6 @@ export function ProfitTable({ sellerId }: { sellerId?: string }) {
       });
     }, 1500);
 
-    // Backend update
     try {
       const response = await fetch(`/api/products/${productId}`, {
         method: 'PATCH',
@@ -87,7 +88,6 @@ export function ProfitTable({ sellerId }: { sellerId?: string }) {
       });
       if (!response.ok) throw new Error("Failed to update product");
       
-      // Re-fetch the single product to get computed values from backend
       const finalProduct = await response.json();
       setProducts(currentProducts => {
         const finalProducts = [...currentProducts];
@@ -99,7 +99,6 @@ export function ProfitTable({ sellerId }: { sellerId?: string }) {
       })
 
     } catch (error) {
-      // Revert optimistic update on failure
       setProducts(previousProducts);
       toast({
         variant: "destructive",
@@ -113,6 +112,11 @@ export function ProfitTable({ sellerId }: { sellerId?: string }) {
     data: products ?? [],
     columns,
     getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    onSortingChange: setSorting,
+    state: {
+      sorting,
+    },
     meta: {
       updateProduct: handleProductUpdate,
       editProduct: (product: Product) => {

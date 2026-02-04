@@ -1,13 +1,13 @@
 "use client";
 
 import * as React from "react";
-import type { ColumnDef, Table as TanstackTable } from "@tanstack/react-table";
+import type { ColumnDef, Table as TanstackTable, Column } from "@tanstack/react-table";
 import type { Product } from "@/types";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import Image from "next/image";
-import { MoreHorizontal, Edit } from "lucide-react";
+import { MoreHorizontal, Edit, ArrowUpDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -52,7 +52,6 @@ const EditableCell = ({
       return;
     }
     
-    // Optimistically update the UI while the backend is processing
     const fieldToUpdate = column.id;
     
     updateProduct(row.original.id, { 
@@ -71,6 +70,7 @@ const EditableCell = ({
   React.useEffect(() => {
     if (isEditing) {
       inputRef.current?.focus();
+      inputRef.current?.select();
     }
   }, [isEditing]);
 
@@ -82,14 +82,27 @@ const EditableCell = ({
       onChange={(e) => setValue(e.target.value)}
       onBlur={onBlur}
       onKeyDown={(e) => e.key === 'Enter' && onBlur()}
-      className="h-8"
+      className="h-8 w-24 bg-background focus:bg-card p-1"
     />
   ) : (
-    <div onClick={() => setIsEditing(true)} className="cursor-pointer min-h-[2rem] flex items-center">
+    <div onClick={() => setIsEditing(true)} className="cursor-pointer min-h-[2rem] flex items-center px-1 -mx-1 rounded-md hover:bg-muted/50">
       {formatCurrency(value)}
     </div>
   );
 };
+
+const SortableHeader = ({ column, children }: { column: Column<Product, any>, children: React.ReactNode }) => {
+  return (
+    <Button
+      variant="ghost"
+      onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+      className="-ml-4"
+    >
+      {children}
+      <ArrowUpDown className="ml-2 h-4 w-4" />
+    </Button>
+  )
+}
 
 export const columns: ColumnDef<Product>[] = [
   {
@@ -126,7 +139,7 @@ export const columns: ColumnDef<Product>[] = [
             status === 'active' ? 'bg-green-600/20 text-green-400 border-green-600/30' : 'bg-gray-600/20 text-gray-400 border-gray-600/30' 
           )}
         >
-          {status}
+          {status === 'active' ? 'Ativo' : 'Inativo'}
         </Badge>
       );
     },
@@ -143,14 +156,14 @@ export const columns: ColumnDef<Product>[] = [
   },
   {
     accessorKey: "computed.marginValue",
-    header: "Margem (Valor)",
+    header: ({ column }) => <SortableHeader column={column}>Margem (R$)</SortableHeader>,
     cell: ({ row }) => {
       const value = row.original.computed?.marginValue ?? 0;
       return (
         <span
           className={cn(
             "font-medium",
-            value > 0 ? "text-green-500" : value < 0 ? "text-red-500" : ""
+            value > 0 ? "" : value < 0 ? "text-red-500" : ""
           )}
         >
           {formatCurrency(value)}
@@ -167,10 +180,10 @@ export const columns: ColumnDef<Product>[] = [
         <span
           className={cn(
             "font-medium",
-            value > 0 ? "text-green-500" : value < 0 ? "text-red-500" : ""
+            value < 0.1 ? "text-red-500" : value > 0.25 ? "text-green-500" : ""
           )}
         >
-          {(value * 100).toFixed(2)}%
+          {(value * 100).toFixed(1).replace('.',',')}%
         </span>
       );
     },

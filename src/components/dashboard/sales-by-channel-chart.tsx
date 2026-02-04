@@ -1,8 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Pie, PieChart, Cell } from "recharts"
-
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import {
   Card,
   CardContent,
@@ -17,98 +16,78 @@ import {
   ChartLegend,
   ChartLegendContent,
 } from "@/components/ui/chart"
+import type { Seller } from "@/types"
 
 const chartConfig = {
-  sales: {
-    label: "Vendas",
-  },
-  shopee: {
-    label: "Shopee",
-    color: "hsl(var(--chart-1))",
-  },
-  mercadolivre: {
-    label: "Mercado Livre",
-    color: "hsl(var(--chart-2))",
+  revenue: {
+    label: "Faturamento",
+    color: "hsl(var(--primary))",
   },
 }
 
-interface SalesByChannelChartProps {
-  sellerId: string;
+interface RevenueBySellerChartProps {
+  sellers: Seller[];
   period: string;
 }
 
-const generateData = (period: string, sellerId: string) => {
-    const periodMultiplier = parseInt(period, 10) / 30; // Simple multiplier based on 30 days
-    const baseSales = 20000 * periodMultiplier;
-
-    if (sellerId === 'all') {
-        return [
-            { channel: "shopee", sales: baseSales * 1.375 + (Math.random() * 1000), fill: "var(--color-shopee)" },
-            { channel: "mercadolivre", sales: baseSales + (Math.random() * 1000), fill: "var(--color-mercadolivre)" },
-        ]
-    }
-    if (sellerId === 'mock_seller_1') {
-        return [
-            { channel: "shopee", sales: baseSales * 1.375 + (Math.random() * 1000), fill: "var(--color-shopee)" },
-        ]
-    }
-    if (sellerId === 'mock_seller_2') {
-        return [
-            { channel: "mercadolivre", sales: baseSales + (Math.random() * 1000), fill: "var(--color-mercadolivre)" },
-        ]
-    }
-    return [];
+const generateData = (sellers: Seller[], period: string) => {
+    const periodMultiplier = parseInt(period, 10) / 30;
+    return sellers.map(seller => ({
+        sellerName: seller.sellerName,
+        revenue: (seller.platform === 'shopee' ? 280000 : 200000) * periodMultiplier * (1 + (Math.random() - 0.2) * 0.2)
+    }));
 }
 
 
-export function SalesByChannelChart({ sellerId, period }: SalesByChannelChartProps) {
-  const [data, setData] = React.useState(() => generateData(period, sellerId));
+export function RevenueBySellerChart({ sellers, period }: RevenueBySellerChartProps) {
+  const [data, setData] = React.useState(() => generateData(sellers, period));
 
   React.useEffect(() => {
-    setData(generateData(period, sellerId));
-  }, [sellerId, period]);
+    setData(generateData(sellers, period));
+  }, [sellers, period]);
 
   const periodDescription = {
-    "7": "Distribuição dos últimos 7 dias",
-    "30": "Distribuição dos últimos 30 dias",
-    "180": "Distribuição dos últimos 6 meses",
-  }[period] || "Distribuição do período";
+    "7": "Faturamento dos últimos 7 dias",
+    "30": "Faturamento dos últimos 30 dias",
+    "180": "Faturamento dos últimos 6 meses",
+  }[period] || "Faturamento do período";
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Vendas por Canal</CardTitle>
+        <CardTitle>Faturamento por Conta</CardTitle>
         <CardDescription>{periodDescription}</CardDescription>
       </CardHeader>
-      <CardContent className="flex-1 items-center pb-0">
-        <ChartContainer
-          config={chartConfig}
-          className="mx-auto aspect-square h-[250px]"
-        >
-            <PieChart>
-              <ChartTooltip
-                cursor={false}
-                content={<ChartTooltipContent
-                    hideLabel
-                    formatter={(value, name) => [`${new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value as number)}`, chartConfig[name as keyof typeof chartConfig]?.label]}
-                />}
-              />
-              <Pie
+      <CardContent>
+        <ChartContainer config={chartConfig} className="h-[300px] w-full">
+            <BarChart
                 data={data}
-                dataKey="sales"
-                nameKey="channel"
-                innerRadius={60}
-                strokeWidth={5}
-              >
-                  {data.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.fill} />
-                  ))}
-              </Pie>
-              <ChartLegend
-                content={<ChartLegendContent nameKey="channel" />}
-                className="mt-4"
-              />
-            </PieChart>
+                margin={{ top: 5, right: 20, left: 10, bottom: 5 }}
+            >
+                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                <XAxis 
+                    dataKey="sellerName" 
+                    tickLine={false} 
+                    axisLine={false} 
+                    tickMargin={8} 
+                    tickFormatter={(value) => value.length > 15 ? `${value.substring(0, 12)}...` : value}
+                />
+                <YAxis 
+                    tickFormatter={(value) => `R$${Math.round(value / 1000)}k`}
+                    tickLine={false}
+                    axisLine={false}
+                    tickMargin={8}
+                    width={70}
+                />
+                <ChartTooltip
+                    cursor={false}
+                    content={<ChartTooltipContent 
+                        indicator="dot"
+                        formatter={(value) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value as number)}
+                    />}
+                />
+                <Bar dataKey="revenue" fill="var(--color-revenue)" radius={4} />
+            </BarChart>
         </ChartContainer>
       </CardContent>
     </Card>

@@ -29,10 +29,13 @@ export interface Product {
     platformFeeFixed: number;
     platformFeePercent: number;
     shippingCostSeller: number;
+    adsSpend?: number;
+    adsRevenue?: number;
   };
   computed: {
     marginValue: number;
     marginPercent: number;
-    lastUpdated: number; // Changed from Timestamp to number
+    roas?: number;
+    lastUpdated: number;
   };
 }
