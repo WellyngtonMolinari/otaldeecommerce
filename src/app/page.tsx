@@ -70,9 +70,18 @@ export default function DashboardPage() {
     const activeProducts = products.filter(p => p.status === 'active');
     
     // Simulate historical revenue and profit for the period
-    const totalRevenue = 485340.75;
-    const totalProfit = 112980.40;
+    let totalRevenue = 485340.75;
+    let totalProfit = 112980.40;
     
+    const days = parseInt(period, 10);
+    const multiplier = days / 30; // Use 30 days as baseline
+
+    // Add some variability to make it feel more dynamic
+    const randomFactor = 1 + (Math.random() - 0.5) * 0.1; // +/- 5%
+
+    totalRevenue = totalRevenue * multiplier * randomFactor;
+    totalProfit = totalProfit * multiplier * randomFactor;
+
     const totalMarginSum = activeProducts.reduce((acc, p) => acc + (p.computed?.marginPercent || 0), 0);
     const avgMargin = activeProducts.length > 0 ? totalMarginSum / activeProducts.length : 0;
     
