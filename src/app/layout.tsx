@@ -3,7 +3,7 @@ import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
 
 export const metadata: Metadata = {
-  title: 'MarginPilot',
+  title: 'O Tal de Ecommerce',
   description: 'SaaS para Gestão de Margem de Lucro em E-commerce',
 };
 

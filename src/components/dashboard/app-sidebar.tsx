@@ -28,7 +28,7 @@ export function AppSidebar() {
         <div className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
           <Rocket className="h-6 w-6 text-primary" />
           <span className="font-bold text-lg text-foreground group-data-[collapsible=icon]:hidden">
-            MarginPilot
+            O Tal de Ecommerce
           </span>
         </div>
       </SidebarHeader>

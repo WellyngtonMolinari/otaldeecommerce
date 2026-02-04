@@ -94,7 +94,7 @@ function ConnectMarketplace() {
                 <CardContent>
                     <div className="space-y-4">
                         <p className="text-sm text-muted-foreground">
-                            Ao clicar em "Autorizar Conexão", você concorda em permitir que MarginPilot acesse seus dados de produtos e vendas de sua conta {platformName}.
+                            Ao clicar em "Autorizar Conexão", você concorda em permitir que O Tal de Ecommerce acesse seus dados de produtos e vendas de sua conta {platformName}.
                         </p>
                         <Button onClick={handleConnect} disabled={isConnecting} className="w-full">
                             {isConnecting ? (
