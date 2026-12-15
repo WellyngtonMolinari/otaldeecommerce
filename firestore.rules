@@ -1,78 +1,31 @@
-/**
- * Core Philosophy: This ruleset enforces a strict multi-tenant security model where each user can only access
- * their own seller and product data. It assumes that a user is the "owner" of one or more seller accounts.
- * Data access is controlled by an 'ownerId' field that must exist on both 'sellers' and 'products' documents.
- *
- * Data Structure: The data is organized into two top-level collections:
- * - /sellers/{sellerId}: Stores information about a seller account.
- * - /products/{productId}: Stores product information.
- * A relationship is maintained by a 'sellerId' field on product documents, but authorization primarily relies
- * on a denormalized 'ownerId' field on every document.
- *
- * Key Security Decisions:
- * - Strict Ownership: All documents in both 'sellers' and 'products' collections are considered private. Access is
- *   granted only if the document contains an 'ownerId' field matching the authenticated user's UID.
- * - No Public Listing: Listing all sellers or all products in the database is explicitly forbidden. Client
- *   applications MUST query these collections by filtering for the current user's 'ownerId' to retrieve data.
- * - Default Deny: Access is denied by default. The rules are written to explicitly require an 'ownerId' field
- *   for authorization. Because this field is not present in the initial schema, all access is currently blocked
- *   with a "TODO" to guide the developer in making the necessary schema updates.
- *
- * Denormalization for Authorization: To ensure fast and secure access checks, this ruleset REQUIRES that an
- * 'ownerId' (containing the Firebase Auth UID of the user) be denormalized onto every 'Seller' and 'Product'
- * document. This avoids complex and slow `get()` calls between collections and is essential for securing
- * list queries on top-level collections in a multi-tenant system.
- *
- * Structural Segregation: This pattern is not currently used as there is no distinction between private and
- * public data within a collection. All data is treated as private to its owner.
- */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ----------------------------------------------------------------------
-    // Helper Functions
-    // ----------------------------------------------------------------------
-
-    /**
-     * Checks if the user is authenticated.
-     */
     function isSignedIn() {
       return request.auth != null;
     }
 
-    // ----------------------------------------------------------------------
-    // Collection Rules
-    // ----------------------------------------------------------------------
-
-    /**
-     * @description Secures access to seller account documents. A user can only manage sellers they own.
-     * @path /sellers/{sellerId}
-     * @allow (create) A signed-in user creates a new seller document with their own UID in the 'ownerId' field.
-     * @deny (get) A user attempts to read a seller document belonging to another user.
-     * @principle Enforces document ownership for writes and requires secure, filtered list queries.
-     */
-    match /sellers/{sellerId} {
-      allow get: if resource.data.ownerId == request.auth.uid;
-      allow list: if isSignedIn();
-      allow create: if request.resource.data.ownerId == request.auth.uid;
-      allow update: if resource.data.ownerId == request.auth.uid && request.resource.data.ownerId == resource.data.ownerId;
-      allow delete: if resource.data.ownerId == request.auth.uid;
+    function ownsDocument() {
+      return isSignedIn() && resource.data.ownerId == request.auth.uid;
     }
 
-    /**
-     * @description Secures access to product documents. Products inherit ownership from their associated user.
-     * @path /products/{productId}
-     * @allow (list) A signed-in user lists products by querying on their own UID via the 'ownerId' field.
-     * @deny (list) Any user attempts to list all products in the database without an ownership filter.
-     * @principle Enforces document ownership for a top-level collection containing user-specific data.
-     */
+    match /sellers/{sellerId} {
+      allow get, list: if ownsDocument();
+      allow create: if isSignedIn()
+                    && request.resource.data.ownerId == request.auth.uid;
+      allow update: if ownsDocument()
+                    && request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if ownsDocument();
+    }
+
     match /products/{productId} {
-      allow get: if resource.data.ownerId == request.auth.uid;
-      allow list: if isSignedIn();
-      allow create: if request.resource.data.ownerId == request.auth.uid;
-      allow update: if resource.data.ownerId == request.auth.uid && request.resource.data.ownerId == resource.data.ownerId;
-      allow delete: if resource.data.ownerId == request.auth.uid;
+      allow get, list: if ownsDocument();
+      allow create: if isSignedIn()
+                    && request.resource.data.ownerId == request.auth.uid;
+      allow update: if ownsDocument()
+                    && request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if ownsDocument();
     }
   }
 }
